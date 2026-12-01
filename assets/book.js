@@ -16,43 +16,43 @@ const picked = n => $$(`.opts[data-name="${n}"] .opt.on`, form).map(x => x.textC
    HOURS is the shop's drop-off schedule: Mon–Fri 8 AM to 8 PM (Chris, 2026-11-23), plus Saturday 8 AM to 5 PM (Isaac, 2026-11-24: open Monday to Saturday). When ITM connects a scheduler
    (Square / Shopify booking), its open slots replace SLOT_OPEN below. */
 const HOURS = {
-  days: [1, 2, 3, 4, 5, 6],                      // Mon to Sat; Sunday closed
-  last: { 6: '4:30 PM' },                        // Saturday closes at 5
-  Morning:   ['8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM'],
-  Midday:    ['12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM'],
-  Afternoon: ['4:00 PM', '4:30 PM', '5:00 PM', '5:30 PM', '6:00 PM', '6:30 PM', '7:00 PM', '7:30 PM'],
+  /* v1167 (Isaac via Chris, 2026-11-30): drop-off windows. Mon + Tue: morning 8-10 and afternoon 3-5. Wed, Thu + Fri: afternoon 3-5 only (Isaac, 2026-12-01: Thursday afternoons added).
+     Sat: morning 8-10 only. Sun: no drop-offs. */
+  windows: { 1: ['Morning', 'Afternoon'], 2: ['Morning', 'Afternoon'], 3: ['Afternoon'], 4: ['Afternoon'], 5: ['Afternoon'], 6: ['Morning'] },
+  Morning:   ['8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM'],
+  Afternoon: ['3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM', '5:00 PM'],
   ahead: 60,
 };
-const SLOT_OPEN = d => HOURS.days.includes(d.getDay());
-const dayCut = (d, ts) => { const l = HOURS.last[d.getDay()]; if (!l) return ts; const k = ALL_SLOTS.indexOf(l); return ts.filter(t => ALL_SLOTS.indexOf(t) <= k); };
-/* live availability from the shop's Google Calendar (booking/Code.gs, set in <meta name="itm-booking-api">).
-   Without an endpoint the demo runs on sample availability so the behaviour is visible. */
+/* days Isaac blacks out in Shopify (Content > Metaobjects > Blackout day), printed into the page by the theme */
+const BLACKOUT = new Set((() => { try { return JSON.parse(document.getElementById('itm-blackouts')?.textContent || '[]'); } catch (e) { return []; } })());
+const winsFor = d => HOURS.windows[d.getDay()] || [];
+const SLOT_OPEN = d => winsFor(d).length > 0 && !BLACKOUT.has(isoOf(d));
+const dayCut = (d, ts) => ts.filter(t => winsFor(d).some(w => HOURS[w].includes(t)));
+/* the booking endpoint (Apps Script, meta itm-booking-api) emails Isaac and reports which times he has already accepted */
 const BOOK_API = (document.querySelector('meta[name="itm-booking-api"]')?.content || '').trim();
-/* v1165: the endpoint only emails Isaac (Apps Script, 2026-11-30); the calendar stays on the site's own schedule unless this meta says live */
-const LIVE_CAL = (document.querySelector('meta[name="itm-booking-calendar"]')?.content || '').trim() === 'live';
+const LIVE_CAL = false;   // v1167: the calendar always uses the real schedule above; the endpoint only adds accepted bookings
 const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const ALL_SLOTS = [...HOURS.Morning, ...HOURS.Midday, ...HOURS.Afternoon];
+const ALL_SLOTS = [...HOURS.Morning, ...HOURS.Afternoon];
 const AV = {}, AV_DONE = new Set();
 let AV_FAIL = false;
-function sampleDay(d) {               // demo data only: a day off now and then, a few times already booked
-  if (!SLOT_OPEN(d)) return { open: false, reason: 'closed', times: [] };
-  const n = d.getDate() + d.getMonth() * 31;
-  if (n % 11 === 3) return { open: false, reason: 'off', times: [] };
+function realDay(d, booked) {
+  if (!winsFor(d).length) return { open: false, reason: 'closed', times: [] };
+  if (BLACKOUT.has(isoOf(d))) return { open: false, reason: 'off', times: [] };
   let mine = []; try { mine = JSON.parse(sessionStorage.getItem('itm_demo_booked') || '[]'); } catch (e) {}
-  const times = dayCut(d, ALL_SLOTS.filter((t, i) => (n * 7 + i * 3) % 5 !== 0 && !mine.includes(isoOf(d) + ' ' + t)));
+  const taken = ((booked && booked[isoOf(d)]) || []).concat(mine.filter(x => x.startsWith(isoOf(d) + ' ')).map(x => x.slice(11)));
+  const times = dayCut(d, ALL_SLOTS).filter(t => !taken.includes(t));
   return { open: times.length > 0, reason: times.length ? '' : 'full', times };
 }
 const calStatus = t => { const el = $('#calStatus'); if (el) el.textContent = t; };
 async function loadMonth(y, m, done) {
   const key = `${y}-${m}`; if (AV_DONE.has(key)) return; AV_DONE.add(key);
   const from = new Date(y, m, 1, 12), to = new Date(y, m + 1, 0, 12);
-  if (!BOOK_API || !LIVE_CAL) { for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) AV[isoOf(d)] = sampleDay(d); return done(); }
-  calStatus('Checking open times…');
-  try {
-    const r = await fetch(`${BOOK_API}?action=availability&from=${isoOf(from)}&to=${isoOf(to)}`);
-    const j = await r.json(); if (!j.ok) throw new Error('availability');
-    Object.assign(AV, j.days); calStatus('');
-  } catch (e) { AV_DONE.delete(key); AV_FAIL = true; calStatus('Live times didn’t load. Pick a day and time and we’ll confirm it.'); }
+  let booked = {};
+  if (BOOK_API) {
+    try { const r = await fetch(`${BOOK_API}?action=availability&from=${isoOf(from)}&to=${isoOf(to)}`); const j = await r.json(); if (j.ok && j.booked) booked = j.booked; }
+    catch (e) { /* the schedule still shows; Isaac confirms every request anyway */ }
+  }
+  for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) AV[isoOf(d)] = realDay(d, booked);
   done();
 }
 const dayInfo = d => AV[isoOf(d)] || (AV_FAIL ? { open: SLOT_OPEN(d), times: dayCut(d, ALL_SLOTS) } : null);
@@ -85,11 +85,18 @@ const cal = (() => {
   grid.addEventListener('click', e => {
     const b = e.target.closest('.sday'); if (!b || b.disabled) return;
     const [y, m, d] = b.dataset.k.split('-').map(Number); picked = new Date(y, m, d, 12);
-    dayIn.value = fmtDay(picked); dateIn.value = isoOf(picked); render(); refreshTimes(); slotLabel();
+    dayIn.value = fmtDay(picked); dateIn.value = isoOf(picked); render(); updateWindows(); refreshTimes(); slotLabel();
   });
   render();
   return { render, reload: () => { const k = picked ? `${picked.getFullYear()}-${picked.getMonth()}` : ''; AV_DONE.delete(k); render(); } };
 })();
+/* v1167: only the windows that day offers show (Wed-Fri afternoon only, Sat morning only); a single window is picked for them */
+function updateWindows() {
+  const dd = dateIn.value ? new Date(dateIn.value + 'T12:00') : null, ok = dd ? winsFor(dd) : ['Morning', 'Afternoon'];
+  $$('#slotTimes .slot').forEach(b => { const show = ok.includes(b.dataset.t); b.hidden = !show;
+    if (!show && b.classList.contains('on')) { b.classList.remove('on'); b.setAttribute('aria-checked', 'false'); $('#slotHours').hidden = true; timeIn.value = ''; } });
+  if (ok.length === 1) { const b = $(`#slotTimes .slot[data-t="${ok[0]}"]`); if (b && !b.classList.contains('on')) choose($('#slotTimes'), b); }
+}
 function choose(group, btn) {
   $$('[role=radio]', group).forEach(x => { const on = x === btn; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
 }
