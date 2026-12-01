@@ -17,7 +17,7 @@ const picked = n => $$(`.opts[data-name="${n}"] .opt.on`, form).map(x => x.textC
    (Square / Shopify booking), its open slots replace SLOT_OPEN below. */
 const HOURS = {
   /* v1167 (Isaac via Chris, 2026-11-30): drop-off windows. Mon + Tue: morning 8-10:30 and afternoon 3-5. Wed, Thu + Fri: afternoon 3-5 only (Isaac, 2026-12-01: Thursday afternoons added).
-     Sat: morning 8-10:30 only (Isaac, 2026-12-01: mornings run to 10:30; these are drop-off and pickup times). Sun: no drop-offs. */
+     Sat: morning 8-10:30 only (Isaac, 2026-12-01: mornings run to 10:30; drop-off only; Isaac tells the customer the pickup time). Sun: no drop-offs. */
   windows: { 1: ['Morning', 'Afternoon'], 2: ['Morning', 'Afternoon'], 3: ['Afternoon'], 4: ['Afternoon'], 5: ['Afternoon'], 6: ['Morning'] },
   Morning:   ['8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM'],
   Afternoon: ['3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM', '5:00 PM'],
