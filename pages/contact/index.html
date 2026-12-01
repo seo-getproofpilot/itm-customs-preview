@@ -17,8 +17,8 @@
 <meta property="og:image" content="https://seo-getproofpilot.github.io/itm-customs-preview/assets/img/gmc-denali-desert-night-hero.webp"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:ital,wdth,wght@0,100..125,400..900;1,100..125,400..900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../assets/site.css?v=p0250a0f2d9">
-<link rel="stylesheet" href="../../assets/pages.css?v=p0250a0f2d9">
+<link rel="stylesheet" href="../../assets/site.css?v=pf96bc5e9d9">
+<link rel="stylesheet" href="../../assets/pages.css?v=pf96bc5e9d9">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://itmcustoms.com/"}, {"@type": "ListItem", "position": 2, "name": "Contact", "item": "https://itmcustoms.com/pages/contact/"}]}</script>
 </head>
 <body class="sub">
@@ -57,16 +57,17 @@
   </form>
 </div>
 <script>
+(function () { var m = document.querySelector('meta[name=itm-booking-api]'), n = document.getElementById('contactNote'); if (m && m.content.trim() && n) n.textContent = 'Goes straight to Isaac. He gets back to you by text or email.'; })();
 document.getElementById('contactForm').addEventListener('submit', function (e) {
   e.preventDefault(); var f = e.target, n = document.getElementById('contactNote');
   if (!f.checkValidity()) { n.textContent = 'Add your name, how to reach you and a message.'; f.reportValidity(); return; }
-  var API = "";
+  var m = document.querySelector('meta[name=itm-booking-api]'), API = (m && m.content.trim()) || "";   /* v1165: read at runtime so the live store's endpoint is used */
   if (API) {
     var btn = f.querySelector('button[type=submit]'); btn.disabled = true; n.textContent = 'Sending…';
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'contact', name: f.name.value, contact: f.reach.value, vehicle: f.vehicle.value, message: f.message.value, website: f.website.value }) })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j.ok) { f.reset(); n.textContent = 'Sent. Isaac will get back to you by text or email.'; } else { n.textContent = j.error || 'That did not go through. Email info@itmcustoms.com instead.'; btn.disabled = false; } })
-      .catch(function () { n.textContent = 'That did not go through. Email info@itmcustoms.com instead.'; btn.disabled = false; });
+      .then(function (j) { if (j.ok) { f.reset(); n.textContent = 'Sent. Isaac will get back to you by text or email.'; } else { n.textContent = j.error || 'That did not go through. Call or text (480) 444-6550 instead.'; btn.disabled = false; } })
+      .catch(function () { n.textContent = 'That did not go through. Call or text (480) 444-6550 instead.'; btn.disabled = false; });
     return;
   }
   var b = 'Name: ' + f.name.value + '\nReach me at: ' + f.reach.value + '\nVehicle: ' + f.vehicle.value + '\n\n' + f.message.value;
@@ -122,12 +123,12 @@ var page=document.title.split(' | ')[0],msg='Quote request from the '+page+' pag
 var m=document.querySelector('meta[name=itm-booking-api]'),API=m?m.content.trim():'';
 if(API){var b=f.querySelector('button[type=submit]');b.disabled=true;n.textContent='Sending\u2026';
 fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'contact',name:f.name.value,contact:f.reach.value,vehicle:f.vehicle.value,message:msg,website:f.website.value})})
-.then(function(r){return r.json()}).then(function(j){if(j.ok){f.reset();n.textContent='Sent. Isaac will get back to you with a quote.'}else{n.textContent=j.error||'That did not go through. Email info@itmcustoms.com instead.';b.disabled=false}})
-.catch(function(){n.textContent='That did not go through. Email info@itmcustoms.com instead.';b.disabled=false});return;}
+.then(function(r){return r.json()}).then(function(j){if(j.ok){f.reset();n.textContent='Sent. Isaac will get back to you with a quote.'}else{n.textContent=j.error||'That did not go through. Call or text (480) 444-6550 instead.';b.disabled=false}})
+.catch(function(){n.textContent='That did not go through. Call or text (480) 444-6550 instead.';b.disabled=false});return;}
 if(f.website.value)return;
 location.href='mailto:info@itmcustoms.com?subject='+encodeURIComponent('Quote request from '+f.name.value)+'&body='+encodeURIComponent('Name: '+f.name.value+'\nReach me at: '+f.reach.value+'\nVehicle: '+(f.vehicle.value||'-')+'\n\n'+msg);
 n.textContent='Your email app should open with the message filled in.';});})();
 </script>
-<script src="../../assets/pages.js?v=p0250a0f2d9"></script>
+<script src="../../assets/pages.js?v=pf96bc5e9d9"></script>
 </body>
 </html>

@@ -28,6 +28,8 @@ const dayCut = (d, ts) => { const l = HOURS.last[d.getDay()]; if (!l) return ts;
 /* live availability from the shop's Google Calendar (booking/Code.gs, set in <meta name="itm-booking-api">).
    Without an endpoint the demo runs on sample availability so the behaviour is visible. */
 const BOOK_API = (document.querySelector('meta[name="itm-booking-api"]')?.content || '').trim();
+/* v1165: the endpoint only emails Isaac (Apps Script, 2026-11-30); the calendar stays on the site's own schedule unless this meta says live */
+const LIVE_CAL = (document.querySelector('meta[name="itm-booking-calendar"]')?.content || '').trim() === 'live';
 const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const ALL_SLOTS = [...HOURS.Morning, ...HOURS.Midday, ...HOURS.Afternoon];
 const AV = {}, AV_DONE = new Set();
@@ -44,7 +46,7 @@ const calStatus = t => { const el = $('#calStatus'); if (el) el.textContent = t;
 async function loadMonth(y, m, done) {
   const key = `${y}-${m}`; if (AV_DONE.has(key)) return; AV_DONE.add(key);
   const from = new Date(y, m, 1, 12), to = new Date(y, m + 1, 0, 12);
-  if (!BOOK_API) { for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) AV[isoOf(d)] = sampleDay(d); return done(); }
+  if (!BOOK_API || !LIVE_CAL) { for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) AV[isoOf(d)] = sampleDay(d); return done(); }
   calStatus('Checking open times…');
   try {
     const r = await fetch(`${BOOK_API}?action=availability&from=${isoOf(from)}&to=${isoOf(to)}`);
@@ -221,11 +223,11 @@ function showBooked(f, when) {
     `&dates=${st}/${end}&ctz=America/Phoenix&location=` + encodeURIComponent('ITM Customs, Mesa, AZ') + '&details=' + encodeURIComponent('Work: ' + picked('work').join(', '));
   const veh = [picked('vehicle')[0], f.ymm].filter(Boolean).join(' · ');
   const box = document.createElement('div'); box.className = 'bk-done'; box.setAttribute('role', 'status');
-  box.innerHTML = `<div class="bk-done-top"><span class="bk-done-light" aria-hidden="true"></span><div><small>You’re Booked</small>
+  box.innerHTML = `<div class="bk-done-top"><span class="bk-done-light" aria-hidden="true"></span><div><small>${LIVE_CAL ? 'You’re Booked' : 'Request Sent To Isaac'}</small>
       <b>${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</b><span>Drop-off at ${f.time} · ITM Customs, Mesa</span></div></div>
     <dl class="bk-done-rows"><div class="wide"><dt>Work</dt><dd>${details().map(l => l.replace(/</g, '&lt;')).join('<br>')}</dd></div>${veh ? `<div><dt>Vehicle</dt><dd>${veh.replace(/</g, '&lt;')}</dd></div>` : ''}
       <div><dt>Lights</dt><dd>${picked('parts')[0] || 'Not Sure Yet'}</dd></div><div><dt>Contact</dt><dd>${String(f.contact).replace(/</g, '&lt;')}</dd></div>${(f.notes || '').trim() ? `<div class="wide"><dt>Notes</dt><dd>${f.notes.trim().replace(/</g, '&lt;')}</dd></div>` : ''}</dl>
-    <ol class="bk-done-next"><li><b>We Confirm</b>Your final price comes by ${/@/.test(f.contact) ? 'email' : 'text'} before any work starts.${DEPOSIT_DUE ? ` We send the ${money(DEPOSIT.amount)} deposit link with it.` : ''}</li>
+    <ol class="bk-done-next"><li><b>We Confirm</b>${LIVE_CAL ? '' : 'Isaac confirms your drop-off time. '}Your final price comes by ${/@/.test(f.contact) ? 'email' : 'text'} before any work starts.${DEPOSIT_DUE ? ` We send the ${money(DEPOSIT.amount)} deposit link with it.` : ''}</li>
       <li><b>Roll In</b>Drop it off at your morning time.</li><li><b>Roll Out Lit</b>Same-day pickup, every light tested with you.</li></ol>
     <div class="bk-done-act"><a class="btn btn-primary" href="${gcal}" target="_blank" rel="noopener"><span>Add To My Calendar</span></a>
       <button type="button" class="btn btn-chrome bk-again"><span>Book Another Install</span></button></div>`;
@@ -252,7 +254,7 @@ async function photoData() {
 async function bookLive(f, msg) {
   const btn = $('button[type=submit]', form), label = $('#bookBtnT');
   btn.disabled = true; const was = label.textContent; label.textContent = 'Booking…';
-  msg.className = 'fine pending'; msg.textContent = 'Saving your drop-off to the shop calendar…';
+  msg.className = 'fine pending'; msg.textContent = LIVE_CAL ? 'Saving your drop-off to the shop calendar…' : 'Sending your request to Isaac…';
   try {
     const r = await fetch(BOOK_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ name: f.name, contact: f.contact, vehicle: picked('vehicle')[0] || '', ymm: f.ymm || '', work: picked('work'), details: details(),
@@ -270,7 +272,7 @@ async function bookLive(f, msg) {
     if (j.taken) { timeIn.value = ''; cal.reload(); setTimeout(refreshTimes, 900); }
     window.ITMtrack && ITMtrack('booking_error', { reason: j.error || 'unknown' });
   } catch (e) {
-    msg.className = 'fine err'; msg.textContent = 'Couldn’t reach the shop calendar. Please try again, or tap Message Us.';
+    msg.className = 'fine err'; msg.textContent = LIVE_CAL ? 'Couldn’t reach the shop calendar. Please try again, or tap Message Us.' : 'That didn’t send. Please try again, or call or text (480) 444-6550.';
     window.ITMtrack && ITMtrack('booking_error', { reason: 'network' });
   }
   btn.disabled = false; if (label.textContent === 'Booking…') label.textContent = was;

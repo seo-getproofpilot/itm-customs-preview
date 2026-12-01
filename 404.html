@@ -85,8 +85,8 @@ var page=document.title.split(' | ')[0],msg='Quote request from the '+page+' pag
 var m=document.querySelector('meta[name=itm-booking-api]'),API=m?m.content.trim():'';
 if(API){var b=f.querySelector('button[type=submit]');b.disabled=true;n.textContent='Sending\u2026';
 fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'contact',name:f.name.value,contact:f.reach.value,vehicle:f.vehicle.value,message:msg,website:f.website.value})})
-.then(function(r){return r.json()}).then(function(j){if(j.ok){f.reset();n.textContent='Sent. Isaac will get back to you with a quote.'}else{n.textContent=j.error||'That did not go through. Email info@itmcustoms.com instead.';b.disabled=false}})
-.catch(function(){n.textContent='That did not go through. Email info@itmcustoms.com instead.';b.disabled=false});return;}
+.then(function(r){return r.json()}).then(function(j){if(j.ok){f.reset();n.textContent='Sent. Isaac will get back to you with a quote.'}else{n.textContent=j.error||'That did not go through. Call or text (480) 444-6550 instead.';b.disabled=false}})
+.catch(function(){n.textContent='That did not go through. Call or text (480) 444-6550 instead.';b.disabled=false});return;}
 if(f.website.value)return;
 location.href='mailto:info@itmcustoms.com?subject='+encodeURIComponent('Quote request from '+f.name.value)+'&body='+encodeURIComponent('Name: '+f.name.value+'\nReach me at: '+f.reach.value+'\nVehicle: '+(f.vehicle.value||'-')+'\n\n'+msg);
 n.textContent='Your email app should open with the message filled in.';});})();
