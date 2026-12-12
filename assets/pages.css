@@ -1590,3 +1590,10 @@ html{overflow-x:clip}
 
 /* v1153 (Isaac): heading layers wrapped on different lines on iPhone, leaving a ghost word beside the title. Same plain wrapping on all three layers */
 .lh,.lh::before,.lh::after{text-wrap:wrap}
+
+/* warranty page: covered / not covered lists */
+.chk-h{margin:26px 0 0;font:italic 900 15px/1.2 var(--f-disp);font-stretch:112%;letter-spacing:.06em;text-transform:uppercase;color:#9FD8F5}
+.chk-no li{color:rgba(255,255,255,.82)}
+.chk-no .ico{background:#2A2F38;stroke:#C9CED6;box-shadow:0 0 0 2px #07090D}
+#product .chk li,#install .chk li{font:500 15px/1.45 var(--f-body);text-transform:none;align-items:flex-start}
+#product .chk .ico,#install .chk .ico{margin-top:-2px}
