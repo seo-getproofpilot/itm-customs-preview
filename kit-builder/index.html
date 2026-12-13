@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07080B">
+<title>Vehicle Specific Rock Light Kits | ITM Customs</title>
+<link rel="icon" href="img/itm-customs-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wdth,wght@0,100..125,400..900;1,100..125,400..900&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="kit.css?v=1">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="../"><img src="img/itm-customs-logo.png" alt="ITM Customs" width="1800" height="632"></a>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Shop</a><span>/</span><b>Vehicle Specific Kits</b></nav>
+  </div>
+</header>
+
+<main>
+<section class="intro wrap">
+  <p class="kick"><span class="stripe" aria-hidden="true"></span>Vehicle Specific Kits</p>
+  <h1 class="h1">Rock Lights Laid Out And Wired For Your Truck</h1>
+  <p class="lede">Pick your truck and a light count. You see where every light goes, and every wire comes cut to your truck's length, still plug and play.</p>
+</section>
+
+<section class="builder wrap" id="builder">
+  <!-- controls -->
+  <div class="panel">
+    <fieldset class="step">
+      <legend><i>1</i>Your Truck</legend>
+      <div class="ymm">
+        <label><span>Year</span><select id="selYear"></select></label>
+        <label><span>Make</span><select id="selMake"></select></label>
+        <label class="wide"><span>Model</span><select id="selModel"></select></label>
+      </div>
+      <p class="spec" id="spec"></p>
+    </fieldset>
+
+    <fieldset class="step">
+      <legend><i>2</i>Light Count</legend>
+      <div class="seg" role="radiogroup" aria-label="Number of rock lights" id="seg"></div>
+      <p class="where" id="where"></p>
+    </fieldset>
+
+    <div class="wire-sum">
+      <div><dt>Stock Kit Wire</dt><dd id="wStock">0 ft</dd></div>
+      <div><dt>Cut To Your Truck</dt><dd id="wCut">0 ft</dd></div>
+      <div class="hot"><dt>Less Wire Bundled Up</dt><dd id="wSaved">0 ft</dd></div>
+    </div>
+
+    <div class="cta-row">
+      <button class="btn btn-primary" id="addKit"><span>Add Kit To Cart</span></button>
+      <a class="btn btn-chrome" id="bookKit" href="../book/"><span>Have Us Install It</span></a>
+    </div>
+    <p class="price" id="price"></p>
+  </div>
+
+  <!-- stage -->
+  <div class="stage">
+    <div class="tabs" role="tablist" aria-label="View">
+      <button role="tab" id="tab3d" aria-selected="true" class="on">3D View</button>
+      <button role="tab" id="tabMap" aria-selected="false">Layout &amp; Wiring</button>
+    </div>
+    <div class="view view-3d on" id="v3d">
+      <canvas id="cv" aria-label="3D view of the truck with rock lights"></canvas>
+      <div class="cams" id="cams">
+        <button data-cam="hero" class="on">Orbit</button>
+        <button data-cam="side">Side</button>
+        <button data-cam="under">Under</button>
+        <button data-cam="top">Top</button>
+      </div>
+      <button class="lights" id="lightsBtn" aria-pressed="true">Lights On</button>
+      <p class="hint" id="hint">Drag to turn the truck</p>
+    </div>
+    <div class="view view-map" id="vMap">
+      <svg id="map" role="img" aria-label="Top-down layout of the rock lights and their wire runs"></svg>
+      <p class="map-key"><span class="k-pod"></span>Rock light <span class="k-wire"></span>Wire run, cut to length <span class="k-mod"></span>Control module</p>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+  </div>
+</section>
+
+<section class="cuts wrap" aria-labelledby="cutsH">
+  <div class="cuts-head">
+    <h2 class="h2" id="cutsH">Every Wire, Cut For Your Truck</h2>
+    <p class="body">The stock plug and play kit ships every light with 17 ft of wire, so most of it ends up bundled under the truck. A vehicle specific kit comes with each lead cut to the run it actually makes on your truck, with the plugs still on.</p>
+  </div>
+  <p class="long-note" id="longNote"></p>
+  <ol class="cut-list" id="cutList"></ol>
+</section>
+
+<section class="real wrap" aria-labelledby="realH">
+  <figure class="real-fig">
+    <img id="realImg" src="img/count-16-lights.webp" alt="" width="1100" height="1466" loading="lazy">
+  </figure>
+  <div class="real-copy">
+    <h2 class="h2" id="realH">This Count On A Real ITM Install</h2>
+    <p class="body" id="realTxt"></p>
+    <a class="btn btn-chrome" href="../book/"><span>Book An Install</span></a>
+  </div>
+</section>
+</main>
+
+<footer class="foot wrap">
+  <p>Concept demo for ITM Customs. Truck measurements and wire lengths are estimates to show the layout; every harness gets measured for the exact truck before it's cut.</p>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="kit.js?v=1"></script>
+</body>
+</html>
