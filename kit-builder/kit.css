@@ -162,6 +162,7 @@ select:focus{outline:2px solid var(--blue-hi);outline-offset:1px}
   .tabs button{padding:9px 11px;font-size:11px}
   .cams button{padding:8px 9px}
   .hint{display:none}
+  .lights{top:auto;bottom:14px;right:14px;padding:10px 12px}
   .map-key{font-size:11px;gap:4px 12px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
