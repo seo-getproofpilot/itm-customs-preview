@@ -188,3 +188,27 @@ select:focus{outline:2px solid var(--blue-hi);outline-offset:1px}
 .angles button.on{color:#fff;background:rgba(255,255,255,.14)}
 .view-photo .pnote{left:auto;right:16px;text-align:right}
 @media (max-width:640px){.angles{left:10px;bottom:10px;padding:3px}.angles button{padding:8px 9px;font-size:10px}.view-photo .pnote{display:none}}
+
+/* style + wheel pickers */
+.seg-txt{grid-template-columns:repeat(2,1fr)}
+.seg-txt.seg-3{grid-template-columns:repeat(3,1fr)}
+.seg-txt button{height:44px;font-size:15px}
+.seg button.na{opacity:.25;cursor:not-allowed}
+.swatches{display:flex;gap:10px;margin-top:12px}
+.swatches button{width:34px;height:34px;border-radius:50%;border:2px solid transparent;background:var(--sw);box-shadow:0 0 14px -2px var(--sw);cursor:pointer;transition:transform .15s}
+.swatches button.on{border-color:#fff;transform:scale(1.08)}
+.price a{color:var(--chrome)}
+/* where the lights go */
+.zones-wrap{margin-top:12px}
+.stage:has(#vMap.on) .zones-wrap{display:none}
+.zones{display:flex;gap:6px;flex-wrap:wrap}
+.zones button{flex:1 1 0;min-width:84px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:1px solid var(--line-2);border-radius:10px;background:#0B0E13;color:var(--mute);cursor:pointer;transition:all .2s}
+.zones button b{font:italic 800 24px/1 var(--f-disp);color:#fff}
+.zones button span{font:700 10px/1 var(--f-disp);letter-spacing:.1em;text-transform:uppercase}
+.zones button:hover{border-color:rgba(255,255,255,.3)}
+.zones button.on{border-color:var(--amber);background:rgba(255,178,63,.1);color:var(--amber)}
+.zones button.on b{color:var(--amber)}
+.zones button.none{opacity:.35;cursor:default}
+.zone-cap{margin:10px 2px 0;font-size:13.5px;color:#C6CCD5}
+@media (max-width:640px){.zones button{min-width:0;padding:9px 2px}.zones button b{font-size:20px}.zones button span{font-size:8.5px;letter-spacing:.06em}}
+.swatches[hidden]{display:none}
