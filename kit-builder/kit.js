@@ -115,7 +115,7 @@ const ZG = z => /wheel well|^w[rf]$/.test(z) ? 'wells' : /^side$/i.test(z) ? 'si
 const ZONES = [['front', 'Front'], ['wells', 'Wheel Wells'], ['sides', 'Sides'], ['rear', 'Rear'], ['under', 'Underneath']];
 const ZONE_TXT = {
   front: (n, c) => `${n} up front: ${c.bump} under the front bumper${c.grille ? ` and ${c.grille} in the grille` : ''}.`,
-  wells: n => `${n} in the wheel wells, one at the front edge and one at the back edge of every well, so the tire and the inside of the fender light up.`,
+  wells: n => `${n} in the wheel wells, two per well at every count, one at the front edge and one at the back, so the tire and the inside of the fender light up. To light the wells harder, add wheel rings.`,
   sides: n => `${n} down the sides, ${n / 2} under each rocker, so the ground stays lit the whole length of the cab and bed.`,
   rear: n => `${n} under the rear bumper.`,
   under: n => `${n} down the middle, under the frame, so the center of the truck isn't a dark hole.`,
@@ -138,18 +138,32 @@ $('#zones').onclick = e => { const b = e.target.closest('button'); if (!b || b.d
   if (st.zone === 'front' && st.angle === 'side') P.angle('q34');
   drawZones(); P.zone(); };
 
-const SWATCH = { Red: [1, .1, .08], Blue: [.12, .35, 1], Green: [.12, 1, .28], Amber: [1, .5, .06], Purple: [.62, .16, 1], Ice: [.42, .86, 1] };
-$('#swatches').innerHTML = Object.entries(SWATCH).map(([n, c], i) => `<button data-c="${n}" class="${i ? '' : 'on'}" aria-label="${n}" style="--sw:rgb(${c.map(v => Math.round(v * 255))})"></button>`).join('');
-$('#swatches').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.tint = SWATCH[b.dataset.c];
-  $$('#swatches button').forEach(x => x.classList.toggle('on', x === b)); $('#styleNote').textContent = styleNote(); };
-const styleNote = () => st.style === 'white' ? 'Pure white, the look most trucks run.'
-  : `RGBW: ${Object.keys(SWATCH).find(k => SWATCH[k] === st.tint)} shown. Pick any color from the app, or run white on the road. RGBW kits come in 4 to 20 lights.`;
+// ITM's three rock light styles, with the kit prices from the store (4 to 20 lights)
+const STYLES = {
+  white: { swatch: null },
+  switchback: { swatch: { White: [1, 1, 1], Amber: [1, .5, .06] }, price: { 8: 380, 12: 500, 16: 600, 20: 700 }, name: 'Switchback', page: '../pages/switchback-rock-lights/' },
+  rgbw: { swatch: { Red: [1, .1, .08], Blue: [.12, .35, 1], Green: [.12, 1, .28], Amber: [1, .5, .06], Purple: [.62, .16, 1], Ice: [.42, .86, 1] }, price: { 8: 385, 12: 505, 16: 605, 20: 705 }, name: 'RGBW', page: '../products/4pc-rgbw-rock-light-kit/' },
+};
+let tintName = '';
+function drawSwatches() {
+  const sw = STYLES[st.style].swatch; $('#swatches').hidden = !sw; if (!sw) return;
+  const names = Object.keys(sw); if (!sw[tintName]) tintName = st.style === 'switchback' ? 'Amber' : names[0];
+  st.tint = sw[tintName];
+  $('#swatches').innerHTML = names.map(n => `<button data-c="${n}" class="${n === tintName ? 'on' : ''}" aria-label="${n}" title="${n}" style="--sw:rgb(${sw[n].map(v => Math.round(v * 255))})"></button>`).join('');
+}
+$('#swatches').onclick = e => { const b = e.target.closest('button'); if (!b) return; tintName = b.dataset.c; drawSwatches(); $('#styleNote').textContent = styleNote(); };
+const styleNote = () => ({
+  white: 'Pure white, the look most trucks run.',
+  switchback: `Switchback: ${tintName.toLowerCase()} shown. Each light runs white or amber from the remote or app. Kits come in 4 to 20 lights.`,
+  rgbw: `RGBW: ${tintName.toLowerCase()} shown. Any color from the app, or white on the road. Kits come in 4 to 20 lights.`,
+})[st.style];
 $('#segStyle').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.style = b.dataset.s;
   $$('#segStyle button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
-  $('#swatches').hidden = st.style !== 'rgbw';
-  $$('#seg button').forEach(x => { const off = st.style === 'rgbw' && +x.dataset.n > 20; x.disabled = off; x.classList.toggle('na', off); });
+  drawSwatches();
+  const cap = st.style !== 'white';
+  $$('#seg button').forEach(x => { const off = cap && +x.dataset.n > 20; x.disabled = off; x.classList.toggle('na', off); });
   $('#styleNote').textContent = styleNote();
-  if (st.style === 'rgbw' && st.n > 20) setCount(20); else render(false); };
+  if (cap && st.n > 20) setCount(20); else render(false); };
 $('#segWheel').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.wheel = +b.dataset.w;
   $$('#segWheel button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
   if (st.wheel && !st.zone) st.zone = null;
@@ -165,10 +179,13 @@ function render(newTruck) {
   $('#longNote').textContent = long ? `${long} of these runs are longer than the stock 17 ft lead, so they're built to reach with no extension.` : '';
   const packs = Math.ceil(st.n / 4);
   const wheelTxt = st.wheel ? ` + ${st.wheel}-row wheel lights, <b>$${st.wheel === 10 ? 499 : 380}</b> (17″ kit)` : '';
-  $('#price').innerHTML = st.style === 'rgbw'
-    ? `${st.n} RGBW lights, priced on the <a href="../products/4pc-rgbw-rock-light-kit/">RGBW kit page</a> + fitted harness (ITM to set)${wheelTxt}`
+  const S = STYLES[st.style];
+  $('#price').innerHTML = S.price
+    ? `${st.n}-light ${S.name} kit, <b>$${S.price[st.n]}</b> (<a href="${S.page}">kit page</a>) + fitted harness (ITM to set)${wheelTxt}`
     : `${st.n} lights = ${packs} packs of 84-chip, <b>$${packs * PACK_PRICE}</b> + fitted harness (ITM to set)${wheelTxt}`;
-  $('#wheelNote').textContent = st.wheel ? (st.wheel === 10 ? 'Ten rows of LEDs per ring, the brightest rim we sell.' : 'Five rows of LEDs per ring, a softer glow through the spokes.') : 'Add rings behind the wheels to light the rims and the wells.';
+  $('#wheelNote').textContent = st.wheel === 10 ? '17″ rings with 10 rows, 5 facing in and 5 facing out, for the brightest rim. Fits 20″ and bigger wheels.'
+    : st.wheel ? '17″ rings with 5 rows, a softer glow through the spokes. Fits 20″ and bigger wheels.'
+    : 'Rings behind the wheels light the rims from the inside. Most trucks pair them with the two rock lights in each well.';
   $('#bookKit').href = `../book/?book=1&count=${st.n}`;
   $('#cutList').innerHTML = PODS.map((p, i) => `<li data-i="${i}"><span class="n">${i + 1}</span><span class="w">${p.zone}<small>${p.place}</small></span><span class="ft">${p.ft} ft${p.ft > STOCK_FT ? '<small class="up">Made to reach</small>' : `<small>${STOCK_FT} ft</small>`}</span></li>`).join('');
   $('#realImg').src = `img/count-${st.n}-lights.webp`; $('#realImg').alt = `Truck lit by ${st.n} ITM rock lights`;
@@ -483,7 +500,7 @@ const P = (() => {
       const nv = L.v + (to - L.v) * 0.22; if (Math.abs(nv - L.v) > 0.001) dirty = true; L.v = nv; });
     const wt = st.wheel && wlKey === key ? (st.wheel === 10 ? 1 : 0.62) * (st.zone && !/wells|wheel/.test(st.zone) ? 0.06 : 1) : 0;
     if (Math.abs(wt - wheelV) > 0.002) { wheelV += (wt - wheelV) * 0.12; dirty = true; }
-    const ct = st.style === 'rgbw' ? 1 : 0; if (Math.abs(ct - colorV) > 0.002) { colorV += (ct - colorV) * 0.15; dirty = true; }
+    const ct = st.style !== 'white' && st.tint.some(v => v < 0.99) ? 1 : 0; if (Math.abs(ct - colorV) > 0.002) { colorV += (ct - colorV) * 0.15; dirty = true; }
     for (let k = 0; k < 3; k++) { const tv = st.tint[k]; if (Math.abs(tv - tintV[k]) > 0.002) { tintV[k] += (tv - tintV[k]) * 0.15; dirty = true; } }
     if (!dirty) return; dirty = false;
     L4.fill(0); lights.forEach((L, j) => { L4[j * 4] = L.x; L4[j * 4 + 1] = L.y; L4[j * 4 + 2] = L.v; });
