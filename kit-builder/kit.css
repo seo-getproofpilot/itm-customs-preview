@@ -78,8 +78,17 @@ select:focus{outline:2px solid var(--blue-hi);outline-offset:1px}
 .tabs button.on{background:var(--blue-metal);color:#fff;box-shadow:0 0 16px rgba(0,141,211,.5)}
 .view{display:none;position:relative;aspect-ratio:16/11;min-height:420px}
 .view.on{display:block}
-#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-#cv:active{cursor:grabbing}
+#pc{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.view-photo{aspect-ratio:16/10;min-height:0;background:#07080B}
+.view-photo::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(130% 90% at 50% 55%,transparent 60%,rgba(7,8,11,.55) 100%)}
+.view-photo.loading::before{content:"Loading truck";position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);font:600 11px/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.view-photo.nogl #pc{display:none}
+.pmarks{position:absolute;inset:0;pointer-events:none;z-index:2}
+.pm{position:absolute;transform:translate(-50%,-160%) scale(.6);min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font:700 11px/1 var(--f-body);color:#07080B;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18),0 0 18px rgba(255,255,255,.7);opacity:0;transition:opacity .2s,transform .2s}
+.pm.on{opacity:1;transform:translate(-50%,-160%) scale(1)}
+.view-photo:hover .pm{opacity:.55}
+.view-photo:hover .pm.on{opacity:1}
+.pnote{position:absolute;z-index:2;left:16px;bottom:12px;margin:0;font:500 11px/1.3 var(--f-body);color:var(--dim)}
 .cams{position:absolute;z-index:3;bottom:14px;left:14px;display:flex;gap:4px;padding:4px;border-radius:10px;background:rgba(7,8,11,.72);backdrop-filter:blur(8px);border:1px solid var(--line)}
 .cams button{border:0;background:transparent;border-radius:7px;padding:8px 12px;font:600 12px/1 var(--f-body);color:var(--mute)}
 .cams button.on{color:#fff;background:rgba(255,255,255,.1)}
@@ -153,7 +162,9 @@ select:focus{outline:2px solid var(--blue-hi);outline-offset:1px}
 }
 @media (max-width:640px){
   .view{aspect-ratio:4/5;min-height:0}
+  .view-photo{aspect-ratio:4/3}
   .view-map{aspect-ratio:3/5}
+  .pnote{left:12px;bottom:14px;max-width:55%}
   .crumbs a,.crumbs span{display:none}
   .logo img{width:110px}
   .seg button{font-size:16px;height:44px}
@@ -170,3 +181,10 @@ select:focus{outline:2px solid var(--blue-hi);outline-offset:1px}
 .cut-list .ft small.up{text-decoration:none;color:var(--amber)}
 .long-note{margin:12px 0 0;color:var(--amber);font-size:14px}
 .long-note:empty{display:none}
+
+/* camera angle switch */
+.angles{position:absolute;z-index:3;left:14px;bottom:14px;display:flex;gap:4px;padding:4px;border-radius:10px;background:rgba(7,8,11,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12)}
+.angles button{border:0;background:transparent;border-radius:7px;padding:9px 12px;font:700 11px/1 var(--f-disp);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);cursor:pointer}
+.angles button.on{color:#fff;background:rgba(255,255,255,.14)}
+.view-photo .pnote{left:auto;right:16px;text-align:right}
+@media (max-width:640px){.angles{left:10px;bottom:10px;padding:3px}.angles button{padding:8px 9px;font-size:10px}.view-photo .pnote{display:none}}

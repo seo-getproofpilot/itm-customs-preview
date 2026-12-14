@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#07080B">
 <title>Vehicle Specific Rock Light Kits | ITM Customs</title>
 <link rel="icon" href="img/itm-customs-logo.png">
+<link rel="preload" as="image" href="photos/sierra1500-q34-off.webp"><link rel="preload" as="image" href="photos/sierra1500-q34-on.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wdth,wght@0,100..125,400..900;1,100..125,400..900&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="kit.css?v=2">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="kit.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -62,19 +62,18 @@
   <!-- stage -->
   <div class="stage">
     <div class="tabs" role="tablist" aria-label="View">
-      <button role="tab" id="tab3d" aria-selected="true" class="on">3D View</button>
+      <button role="tab" id="tabPhoto" aria-selected="true" class="on">On Your Truck</button>
       <button role="tab" id="tabMap" aria-selected="false">Layout &amp; Wiring</button>
     </div>
-    <div class="view view-3d on" id="v3d">
-      <canvas id="cv" aria-label="3D view of the truck with rock lights"></canvas>
-      <div class="cams" id="cams">
-        <button data-cam="hero" class="on">Orbit</button>
-        <button data-cam="side">Side</button>
-        <button data-cam="under">Under</button>
-        <button data-cam="top">Top</button>
-      </div>
+    <div class="view view-photo on" id="vPhoto">
+      <canvas id="pc" aria-label="Photo of the truck with the selected rock lights turned on"></canvas>
+      <div class="pmarks" id="pmarks" aria-hidden="true"></div>
       <button class="lights" id="lightsBtn" aria-pressed="true">Lights On</button>
-      <p class="hint" id="hint">Drag to turn the truck</p>
+      <div class="angles" id="angles" role="group" aria-label="Camera angle">
+        <button data-a="q34" class="on" aria-pressed="true">Front ¾</button>
+        <button data-a="side" aria-pressed="false">Side</button>
+      </div>
+      <p class="pnote" id="pnote" hidden>Driver side shown. The passenger side mirrors it.</p>
     </div>
     <div class="view view-map" id="vMap">
       <svg id="map" role="img" aria-label="Top-down layout of the rock lights and their wire runs"></svg>
@@ -109,6 +108,6 @@
   <p>Concept demo for ITM Customs. Truck measurements and wire lengths are estimates to show the layout; every harness gets measured for the exact truck before it's cut.</p>
 </footer>
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="kit.js?v=2"></script>
+<script type="module" src="kit.js?v=4"></script>
 </body>
 </html>

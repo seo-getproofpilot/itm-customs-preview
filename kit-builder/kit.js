@@ -2,37 +2,27 @@
    Layout rules are Isaac's own count guides (the count photos on itmcustoms.com).
    Truck dimensions are approximate published specs, in inches. Wire runs follow the frame rails
    from the control module behind the grille; every run gets 18" of slack for the drop and the plug. */
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 
 /* ---------------- data ---------------- */
 // L overall length, WB wheelbase, W body width, Wr rear width (duallys), fo front overhang, bed length, tire diameter
 const TRUCKS = [
-  { make: 'Chevrolet', model: 'Silverado 1500', cab: 'Crew Cab, 5\'8" bed', y: [2019, 2026], L: 231.7, WB: 147.4, W: 81.2, fo: 39, bed: 69.9, tire: 33 },
-  { make: 'Chevrolet', model: 'Silverado 2500HD', cab: 'Crew Cab, 6\'9" bed', y: [2020, 2026], L: 250.0, WB: 158.9, W: 81.9, fo: 41, bed: 81.9, tire: 34 },
-  { make: 'Chevrolet', model: 'Silverado 3500HD Dually', cab: 'Crew Cab, 8\' bed, DRW', y: [2020, 2026], L: 266.4, WB: 172.0, W: 81.9, Wr: 96.8, fo: 41, bed: 97.8, tire: 33, drw: 1 },
-  { make: 'GMC', model: 'Sierra 1500', cab: 'Crew Cab, 5\'8" bed', y: [2019, 2026], L: 231.9, WB: 147.4, W: 81.2, fo: 39, bed: 69.9, tire: 33 },
-  { make: 'GMC', model: 'Sierra 2500HD', cab: 'Crew Cab, 6\'9" bed', y: [2020, 2026], L: 250.0, WB: 158.9, W: 81.9, fo: 41, bed: 81.9, tire: 34 },
-  { make: 'GMC', model: 'Sierra 3500HD Dually', cab: 'Crew Cab, 8\' bed, DRW', y: [2020, 2026], L: 266.4, WB: 172.0, W: 81.9, Wr: 96.8, fo: 41, bed: 97.8, tire: 33, drw: 1 },
-  { make: 'Ford', model: 'F-150', cab: 'SuperCrew, 5.5\' bed', y: [2021, 2026], L: 231.7, WB: 145.4, W: 79.9, fo: 40, bed: 67.1, tire: 33 },
-  { make: 'Ford', model: 'F-250 Super Duty', cab: 'Crew Cab, 6.75\' bed', y: [2017, 2026], L: 250.0, WB: 159.8, W: 80.0, fo: 41, bed: 81.9, tire: 35 },
-  { make: 'Ford', model: 'F-350 Dually', cab: 'Crew Cab, 8\' bed, DRW', y: [2017, 2026], L: 266.2, WB: 176.0, W: 80.0, Wr: 96.0, fo: 41, bed: 98.0, tire: 33, drw: 1 },
-  { make: 'Ram', model: '1500', cab: 'Crew Cab, 5\'7" bed', y: [2019, 2026], L: 232.9, WB: 144.5, W: 82.1, fo: 40, bed: 67.4, tire: 33 },
-  { make: 'Ram', model: '2500', cab: 'Crew Cab, 6\'4" bed', y: [2019, 2026], L: 238.8, WB: 149.5, W: 83.5, fo: 41, bed: 76.3, tire: 35 },
-  { make: 'Toyota', model: 'Tundra', cab: 'CrewMax, 5.5\' bed', y: [2022, 2026], L: 233.6, WB: 145.7, W: 80.2, fo: 40, bed: 66.7, tire: 33 },
-  { make: 'Toyota', model: 'Tacoma', cab: 'Double Cab, 5\' bed', y: [2024, 2026], L: 213.0, WB: 131.9, W: 75.2, fo: 35, bed: 60.3, tire: 32 },
-  { make: 'Jeep', model: 'Gladiator', cab: 'Crew Cab, 5\' bed', y: [2020, 2026], L: 218.0, WB: 137.3, W: 73.8, fo: 33, bed: 60.3, tire: 35 },
-  { make: 'Jeep', model: 'Wrangler Unlimited', cab: '4-door', y: [2018, 2026], L: 188.4, WB: 118.4, W: 73.8, fo: 30, bed: 0, tire: 35 },
+  { ph: 'silverado1500', make: 'Chevrolet', model: 'Silverado 1500', cab: 'Crew Cab, 5\'8" bed', y: [2019, 2026], L: 231.7, WB: 147.4, W: 81.2, fo: 39, bed: 69.9, tire: 33 },
+  { ph: 'silverado2500', make: 'Chevrolet', model: 'Silverado 2500HD', cab: 'Crew Cab, 6\'9" bed', y: [2020, 2026], L: 250.0, WB: 158.9, W: 81.9, fo: 41, bed: 81.9, tire: 34 },
+  { ph: 'silverado3500', make: 'Chevrolet', model: 'Silverado 3500HD Dually', cab: 'Crew Cab, 8\' bed, DRW', y: [2020, 2026], L: 266.4, WB: 172.0, W: 81.9, Wr: 96.8, fo: 41, bed: 97.8, tire: 33, drw: 1 },
+  { ph: 'sierra1500', make: 'GMC', model: 'Sierra 1500', cab: 'Crew Cab, 5\'8" bed', y: [2019, 2026], L: 231.9, WB: 147.4, W: 81.2, fo: 39, bed: 69.9, tire: 33 },
+  { ph: 'sierra2500', make: 'GMC', model: 'Sierra 2500HD', cab: 'Crew Cab, 6\'9" bed', y: [2020, 2026], L: 250.0, WB: 158.9, W: 81.9, fo: 41, bed: 81.9, tire: 34 },
+  { ph: 'sierra3500', make: 'GMC', model: 'Sierra 3500HD Dually', cab: 'Crew Cab, 8\' bed, DRW', y: [2020, 2026], L: 266.4, WB: 172.0, W: 81.9, Wr: 96.8, fo: 41, bed: 97.8, tire: 33, drw: 1 },
+  { ph: 'f150', make: 'Ford', model: 'F-150', cab: 'SuperCrew, 5.5\' bed', y: [2021, 2026], L: 231.7, WB: 145.4, W: 79.9, fo: 40, bed: 67.1, tire: 33 },
+  { ph: 'f250', make: 'Ford', model: 'F-250 Super Duty', cab: 'Crew Cab, 6.75\' bed', y: [2017, 2026], L: 250.0, WB: 159.8, W: 80.0, fo: 41, bed: 81.9, tire: 35 },
+  { ph: 'f350', make: 'Ford', model: 'F-350 Dually', cab: 'Crew Cab, 8\' bed, DRW', y: [2017, 2026], L: 266.2, WB: 176.0, W: 80.0, Wr: 96.0, fo: 41, bed: 98.0, tire: 33, drw: 1 },
+  { ph: 'ram1500', make: 'Ram', model: '1500', cab: 'Crew Cab, 5\'7" bed', y: [2019, 2026], L: 232.9, WB: 144.5, W: 82.1, fo: 40, bed: 67.4, tire: 33 },
+  { ph: 'ram2500', make: 'Ram', model: '2500', cab: 'Crew Cab, 6\'4" bed', y: [2019, 2026], L: 238.8, WB: 149.5, W: 83.5, fo: 41, bed: 76.3, tire: 35 },
+  { ph: 'tundra', make: 'Toyota', model: 'Tundra', cab: 'CrewMax, 5.5\' bed', y: [2022, 2026], L: 233.6, WB: 145.7, W: 80.2, fo: 40, bed: 66.7, tire: 33 },
+  { ph: 'tacoma', make: 'Toyota', model: 'Tacoma', cab: 'Double Cab, 5\' bed', y: [2024, 2026], L: 213.0, WB: 131.9, W: 75.2, fo: 35, bed: 60.3, tire: 32 },
+  { ph: 'gladiator', make: 'Jeep', model: 'Gladiator', cab: 'Crew Cab, 5\' bed', y: [2020, 2026], L: 218.0, WB: 137.3, W: 73.8, fo: 33, bed: 60.3, tire: 35 },
+  { ph: 'wrangler', make: 'Jeep', model: 'Wrangler Unlimited', cab: '4-door', y: [2018, 2026], L: 188.4, WB: 118.4, W: 73.8, fo: 30, bed: 0, tire: 35 },
 ];
 const COUNTS = {
   8:  { ww: 2, side: 0, bump: 0, grille: 0, mid: 0, txt: '2 in each wheel well' },
@@ -47,7 +37,7 @@ const STOCK_FT = 17, SLACK_IN = 12, RAIL = 17;   // stock lead per light; drop +
 const PACK_PRICE = 55;                           // 84-chip pack of 4 (the store's price)
 
 /* ---------------- state ---------------- */
-const st = { truck: TRUCKS[3], year: 2022, n: 16, color: '#0c0d10', on: true, hot: -1, view: '3d' };
+const st = { truck: TRUCKS[3], year: 2022, n: 16, color: '#0c0d10', on: true, hot: -1, view: 'photo', angle: 'q34' };
 
 /* ---------------- geometry of a truck (inches, x from front bumper, y across: driver side negative) ---------------- */
 function geo(t) {
@@ -58,8 +48,8 @@ function geo(t) {
   return { fa, ra, Wr, cabEnd, ws, tr, mod: { x: t.fo + 14, y: 0 } };
 }
 
-function layout(t) {
-  const g = geo(t), c = COUNTS[st.n], P = [];
+function layout(t, n = st.n) {
+  const g = geo(t), c = COUNTS[n], P = [];
   const add = (x, y, zone, place) => P.push({ x, y, zone, place });
   const wy = t.W / 2 - 13, wyr = g.Wr / 2 - (t.drw ? 26 : 13);
   // wheel wells: front and back edge of each well
@@ -134,7 +124,7 @@ function render(newTruck) {
   $('#realImg').src = `img/count-${st.n}-lights.webp`; $('#realImg').alt = `Truck lit by ${st.n} ITM rock lights`;
   $('#realTxt').textContent = `${COUNTS[st.n].txt}. This is a real ITM install at ${st.n} lights, the same layout the builder above draws on your truck.`;
   drawMap();
-  if (T.ready) T.build(newTruck);
+  P.build(newTruck);
 }
 
 /* hover sync between the list, the map and the 3D pods */
@@ -148,7 +138,7 @@ function hot(i, x, y) {
     const p = PODS[i]; tip.innerHTML = `<b>Light ${i + 1} · ${p.ft} ft lead</b>${p.zone}, ${p.place.toLowerCase()}`;
     tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.hidden = false;
   }
-  if (T.ready) T.highlight(i);
+  P.highlight(i);
 }
 $('#cutList').addEventListener('pointerover', e => { const li = e.target.closest('li'); if (li) hot(+li.dataset.i); });
 $('#cutList').addEventListener('pointerleave', () => hot(-1));
@@ -231,221 +221,206 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(dra
 
 /* tabs */
 function view(v) { st.view = v;
-  $('#tab3d').classList.toggle('on', v === '3d'); $('#tab3d').setAttribute('aria-selected', v === '3d');
+  $('#tabPhoto').classList.toggle('on', v === 'photo'); $('#tabPhoto').setAttribute('aria-selected', v === 'photo');
   $('#tabMap').classList.toggle('on', v === 'map'); $('#tabMap').setAttribute('aria-selected', v === 'map');
-  $('#v3d').classList.toggle('on', v === '3d'); $('#vMap').classList.toggle('on', v === 'map'); hot(-1);
-  if (v === 'map') drawMap(); else T.resize();
+  $('#vPhoto').classList.toggle('on', v === 'photo'); $('#vMap').classList.toggle('on', v === 'map'); hot(-1);
+  if (v === 'map') drawMap(); else P.resize();
 }
-$('#tab3d').onclick = () => view('3d'); $('#tabMap').onclick = () => view('map');
+$('#tabPhoto').onclick = () => view('photo'); $('#tabMap').onclick = () => view('map');
 $('#addKit').onclick = () => { const t = $('#toast');
   t.textContent = `Demo: this would add ${st.n} lights with a harness cut for a ${st.year} ${st.truck.make} ${st.truck.model}.`;
   t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 3600); };
+/* ---------------- photo view ----------------
+   Each truck has two matched photos shot from the same spot: lights off, and every rock light on.
+   The canvas starts from the "off" photo and pulls the light from the "on" photo only around the
+   lights this count actually turns on (a soft split between nearby lights), so the glow on the
+   ground, the tires and inside the wells is real photographic light, one light at a time. */
+// where each truck sits in its photo (fractions of the frame, measured from the lit pods)
+const CAL = {"f150":{"rearAx":0.247,"frontAx":0.7983,"wellY":0.5033,"rockY":0.6593},"f250":{"rearAx":0.2312,"frontAx":0.8099,"wellY":0.5351,"rockY":0.6746},"f350":{"rearAx":0.2301,"frontAx":0.8188,"wellY":0.5467,"rockY":0.6874},"gladiator":{"rearAx":0.2784,"frontAx":0.7941,"wellY":0.5139,"rockY":0.6565},"ram1500":{"rearAx":0.2551,"frontAx":0.7701,"wellY":0.5232,"rockY":0.6706},"ram2500":{"rearAx":0.247,"frontAx":0.7786,"wellY":0.5205,"rockY":0.6661},"sierra1500":{"rearAx":0.2552,"frontAx":0.7702,"wellY":0.5435,"rockY":0.6902},"sierra2500":{"rearAx":0.2453,"frontAx":0.7809,"wellY":0.5312,"rockY":0.6656},"sierra3500":{"rearAx":0.233,"frontAx":0.8145,"wellY":0.5494,"rockY":0.6838},"silverado1500":{"rearAx":0.2427,"frontAx":0.785,"wellY":0.5338,"rockY":0.692},"silverado2500":{"rearAx":0.245,"frontAx":0.7831,"wellY":0.5288,"rockY":0.6629},"silverado3500":{"rearAx":0.2305,"frontAx":0.8104,"wellY":0.5562,"rockY":0.6933},"tacoma":{"rearAx":0.2565,"frontAx":0.7849,"wellY":0.5369,"rockY":0.6837},"tundra":{"rearAx":0.2565,"frontAx":0.7816,"wellY":0.5384,"rockY":0.6801},"wrangler":{"rearAx":0.2913,"frontAx":0.76,"wellY":0.5286,"rockY":0.6787}};
+// three-quarter shots: every lit pod found in the "on" photo, tagged by zone
+// wr/wf rear and front well, side rockers, bf front bumper, gr grille
+const Q34 = {"f150":[[0.207,0.4987,"wr"],[0.5737,0.5252,"wf"],[0.2116,0.5498,"wr"],[0.8224,0.6353,"gr"],[0.783,0.6387,"gr"],[0.3523,0.6491,"side"],[0.4643,0.6648,"side"]],"f250":[[0.2069,0.5225,"wr"],[0.6553,0.5307,"wf"],[0.2186,0.5749,"wr"],[0.8544,0.5923,"gr"],[0.6578,0.5886,"wf"],[0.8103,0.5959,"gr"],[0.3969,0.648,"side"],[0.5084,0.6566,"side"]],"f350":[[0.174,0.5288,"wr"],[0.6258,0.5606,"wf"],[0.8666,0.5695,"gr"],[0.8229,0.5722,"gr"],[0.4056,0.6557,"side"],[0.5232,0.6678,"side"],[0.8668,0.6899,"bf"],[0.8274,0.6955,"bf"],[0.8522,0.7189,"bf"]],"gladiator":[[0.5564,0.5073,"wf"],[0.2398,0.5099,"wr"],[0.239,0.555,"wr"],[0.5632,0.562,"wf"],[0.364,0.6474,"side"],[0.7597,0.652,"gr"],[0.3814,0.6512,"side"],[0.7214,0.6515,"gr"],[0.7305,0.6902,"bf"]],"ram1500":[[0.2194,0.5219,"wr"],[0.6079,0.5334,"wf"],[0.2249,0.5644,"wr"],[0.6083,0.5779,"wf"],[0.8398,0.6226,"gr"],[0.7815,0.6282,"gr"],[0.3511,0.6695,"side"],[0.5058,0.6832,"side"],[0.8222,0.6982,"bf"],[0.7547,0.7059,"bf"]],"ram2500":[[0.2047,0.5206,"wr"],[0.5756,0.5261,"wf"],[0.2152,0.5693,"wr"],[0.6081,0.5731,"wf"],[0.5859,0.5799,"wf"],[0.8254,0.6322,"gr"],[0.7732,0.6326,"gr"],[0.3611,0.6616,"side"],[0.4862,0.6738,"side"],[0.7783,0.6862,"bf"]],"sierra1500":[[0.2278,0.5336,"wr"],[0.5533,0.5397,"wf"],[0.784,0.5597,"gr"],[0.7197,0.5615,"gr"],[0.2301,0.5759,"wr"],[0.5581,0.5862,"wf"],[0.3361,0.6768,"side"],[0.4005,0.6841,"side"],[0.4714,0.6911,"side"],[0.7746,0.7115,"bf"],[0.6912,0.7186,"bf"]],"sierra2500":[[0.2078,0.5266,"wr"],[0.5626,0.5366,"wf"],[0.801,0.5516,"gr"],[0.8155,0.5493,"gr"],[0.7229,0.5542,"gr"],[0.3468,0.6597,"side"],[0.4826,0.6737,"side"],[0.7759,0.7022,"bf"],[0.7056,0.7108,"bf"]],"sierra3500":[[0.1884,0.5422,"wr"],[0.6603,0.5549,"wf"],[0.194,0.5861,"wr"],[0.6631,0.6051,"wf"],[0.3731,0.6969,"side"],[0.8516,0.7107,"bf"],[0.522,0.7122,"side"],[0.8036,0.7172,"bf"]],"silverado1500":[[0.1997,0.528,"wr"],[0.6213,0.5361,"wf"],[0.848,0.556,"gr"],[0.8426,0.5899,"gr"],[0.6505,0.5941,"wf"],[0.6295,0.5979,"wf"],[0.3393,0.6869,"side"],[0.4282,0.6954,"side"],[0.5238,0.7048,"side"],[0.8598,0.7081,"bf"],[0.7471,0.7238,"bf"],[0.8431,0.725,"bf"],[0.7327,0.7402,"bf"]],"silverado2500":[[0.218,0.5287,"wr"],[0.6321,0.5332,"wf"],[0.2219,0.5755,"wr"],[0.633,0.5905,"wf"],[0.8559,0.6522,"gr"],[0.8031,0.656,"gr"],[0.3623,0.6811,"side"],[0.447,0.6889,"side"],[0.524,0.6958,"side"]],"silverado3500":[[0.1946,0.5498,"wr"],[0.6468,0.5648,"wf"],[0.1971,0.5961,"wr"],[0.6485,0.6138,"wf"],[0.6758,0.6267,"wf"],[0.3974,0.6853,"side"],[0.5037,0.6951,"side"],[0.8396,0.7091,"bf"],[0.7587,0.7213,"bf"]],"tacoma":[[0.1966,0.522,"wr"],[0.5747,0.5273,"wf"],[0.2009,0.5727,"wr"],[0.8569,0.6079,"gr"],[0.7716,0.6128,"gr"],[0.3275,0.6723,"side"],[0.485,0.6833,"side"],[0.8254,0.6985,"bf"],[0.7195,0.7095,"bf"]],"tundra":[[0.2166,0.5357,"wr"],[0.6338,0.5452,"wf"],[0.2151,0.5822,"wr"],[0.6347,0.5919,"wf"],[0.8673,0.6145,"gr"],[0.7932,0.62,"gr"],[0.3552,0.6774,"side"],[0.4334,0.6831,"side"],[0.5179,0.6894,"side"]],"wrangler":[[0.5695,0.5246,"wf"],[0.2343,0.5288,"wr"],[0.2379,0.5736,"wr"],[0.7739,0.6655,"bf"],[0.7343,0.669,"bf"],[0.3473,0.6692,"side"]]};
+const IMG_A = 16 / 9, MAXL = 40;
 
-/* ---------------- 3D ---------------- */
-const T = { ready: false };
-(function init3d() {
-  const cv = $('#cv');
-  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x06070a); scene.fog = new THREE.Fog(0x06070a, 60, 150);
-  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-  const cam = new THREE.PerspectiveCamera(32, 1, 0.5, 400);
-  const ctl = new OrbitControls(cam, cv); ctl.enableDamping = true; ctl.dampingFactor = 0.07; ctl.enablePan = false;
-  ctl.minDistance = 22; ctl.maxDistance = 110; ctl.maxPolarAngle = Math.PI * 0.495; ctl.autoRotate = true; ctl.autoRotateSpeed = 0.55;
-  ctl.addEventListener('start', () => { ctl.autoRotate = false; $('#hint').classList.add('gone'); });
+const P = (() => {
+  const cv = $('#pc'), wrap = cv.parentElement, marks = $('#pmarks');
+  const api = { build() {}, highlight() {}, resize() {} };
+  const gl = cv.getContext('webgl', { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
+  if (!gl) { wrap.classList.add('nogl'); return api; }
 
-  const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.75, 0.55, 0.82); composer.addPass(bloom); composer.addPass(new OutputPass());
+  const vs = `attribute vec2 p; varying vec2 vPx; uniform vec2 uView;
+    void main(){ vPx = (p * 0.5 + 0.5) * uView; vPx.y = uView.y - vPx.y; gl_Position = vec4(p, 0., 1.); }`;
+  const fs = `precision highp float; varying vec2 vPx;
+    uniform sampler2D uOff, uOn; uniform vec4 uXf; uniform vec4 uL[${MAXL}]; uniform int uN;
+    uniform float uAsp, uMaster; uniform vec3 uBg;
+    void main(){
+      vec2 uv = (vPx - uXf.zw) / uXf.xy;
+      vec2 e = min(uv, 1. - uv);
+      float edge = smoothstep(0.0, 0.035, min(e.x * 1.6, e.y));
+      if (edge <= 0.) { gl_FragColor = vec4(uBg, 1.); return; }
+      vec3 a = texture2D(uOff, uv).rgb, b = texture2D(uOn, uv).rgb;
+      vec3 d = max(b - a, 0.);
+      float m = smoothstep(0.015, 0.06, max(d.r, max(d.g, d.b)));
+      float sg = 0., sw = 0.;
+      for (int i = 0; i < ${MAXL}; i++) { if (i >= uN) break; vec4 L = uL[i];
+        float dx = (uv.x - L.x) * uAsp, dy = uv.y - L.y;
+        dy *= dy > 0. ? 0.3 : 0.85;                       // floor reflections run straight down
+        float g = exp(-(dx * dx + dy * dy) / 0.0028);
+        sg += g; sw += g * L.z; }
+      float w = sg > 0. ? sw / sg : 0.;
+      vec3 c = a + d * m * w * uMaster;
+      gl_FragColor = vec4(mix(uBg, c, edge), 1.);
+    }`;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+  const U = n => gl.getUniformLocation(pr, n);
+  const u = { view: U('uView'), xf: U('uXf'), L: U('uL'), n: U('uN'), asp: U('uAsp'), master: U('uMaster'), bg: U('uBg'), off: U('uOff'), on: U('uOn') };
+  gl.uniform1i(u.off, 0); gl.uniform1i(u.on, 1); gl.uniform3f(u.bg, 7 / 255, 8 / 255, 11 / 255);
+  const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  const T0 = tex(), T1 = tex();
 
-  // ground: wet-looking dark asphalt + faint ring grid
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(120, 96), new THREE.MeshStandardMaterial({ color: 0x08090c, roughness: 0.42, metalness: 0.25 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(34, 34.15, 128), new THREE.MeshBasicMaterial({ color: 0x0f3a55, transparent: true, opacity: 0.6 }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; scene.add(ring);
+  let key = '', loaded = false, xf = [1, 1, 0, 0], W = 1, H = 1, dpr = 1;
+  let lights = [];            // { x, y, w (target), v (current), t0, i (PODS index or -1), zone }
+  let master = 0, masterTo = 1, hotI = -1, dirty = true;
+  const cache = {};
+  const load = src => cache[src] || (cache[src] = new Promise((res, rej) => { const im = new Image(); im.decoding = 'async';
+    im.onload = () => res(im); im.onerror = rej; im.src = src; }));
 
-  scene.add(new THREE.HemisphereLight(0x5577aa, 0x050505, 0.18));
-  const rim = new THREE.DirectionalLight(0x6fb6ff, 1.1); rim.position.set(-30, 40, -50); scene.add(rim);
-  const key = new THREE.DirectionalLight(0xffffff, 0.32); key.position.set(40, 60, 30); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40 }); scene.add(key);
-
-  // a soft white pool texture for the light on the ground
-  const pc = document.createElement('canvas'); pc.width = pc.height = 256; const px = pc.getContext('2d');
-  const gr = px.createRadialGradient(128, 128, 0, 128, 128, 128);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(235,245,255,.55)'); gr.addColorStop(0.6, 'rgba(200,225,255,.14)'); gr.addColorStop(1, 'rgba(200,225,255,0)');
-  px.fillStyle = gr; px.fillRect(0, 0, 256, 256); const poolTex = new THREE.CanvasTexture(pc);
-
-  const S = 0.1;   // 1 unit = 10 inches
-  let truck = null, pods = [], pools = [], plights = [], paintMats = [], tweenStart = 0;
-  const M = {
-    paint: () => new THREE.MeshPhysicalMaterial({ color: st.color, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: 0x0a0e14, metalness: 0.2, roughness: 0.05, clearcoat: 1 }),
-    trim: new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.6, metalness: 0.3 }),
-    chrome: new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.15, metalness: 1 }),
-    tire: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.92 }),
-    rim: new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.3, metalness: 0.9 }),
-    frame: new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.8 }),
-    head: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.2 }),
-    drl: new THREE.MeshStandardMaterial({ color: 0xffb23f, emissive: 0xffa020, emissiveIntensity: 1.6 }),
-    tail: new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff1a1a, emissiveIntensity: 1.4 }),
-    pod: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 3 }),
-    podOff: new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.4, metalness: 0.6 }),
-  };
-  const box = (w, h, d, m, r = 0.25, seg = 3) => { const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, seg, r), m); o.castShadow = true; return o; };
-  const extrude = (shape, depth, m, bevel = 0.35) => { const gm = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 8 });
-    gm.translate(0, 0, -depth / 2); const o = new THREE.Mesh(gm, m); o.castShadow = true; return o; };
-
-  function wheel(t, r, w) {
-    const g = new THREE.Group();
-    const tg = new THREE.CylinderGeometry(r, r, w, 40, 1); tg.rotateX(Math.PI / 2);
-    const tyre = new THREE.Mesh(tg, M.tire); tyre.castShadow = true; g.add(tyre);
-    const sw = new THREE.TorusGeometry(r - w * 0.12, w * 0.16, 10, 40); for (const s of [-1, 1]) { const tor = new THREE.Mesh(sw, M.tire); tor.position.z = s * w * 0.42; g.add(tor); }
-    const rg = new THREE.CylinderGeometry(r * 0.58, r * 0.58, w * 1.02, 32); rg.rotateX(Math.PI / 2); g.add(new THREE.Mesh(rg, M.rim));
-    for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(r * 0.5, r * 0.1, w * 1.05), M.chrome); sp.rotation.z = i * Math.PI / 3; sp.position.set(Math.cos(i * Math.PI / 3) * r * 0.26, Math.sin(i * Math.PI / 3) * r * 0.26, 0); g.add(sp); }
-    return g;
+  // inches along the truck -> photo position (front of the truck is on the right)
+  function placer(t) { const c = CAL[t.ph], span = c.frontAx - c.rearAx;
+    const X = xin => c.frontAx - (xin - t.fo) / t.WB * span;
+    return { c, X, front: X(0), rear: X(t.L) }; }
+  function zoneY(c, zone) {
+    if (/wheel well/.test(zone)) return c.wellY;
+    if (zone === 'Side') return c.rockY;
+    if (zone === 'Middle') return c.rockY + 0.004;
+    if (zone === 'Grille') return c.rockY - 0.045;
+    return c.rockY - 0.012;                           // bumpers
   }
+  // the near (driver) side is what the camera sees; center lights show as glow under the truck
+  const seen = p => p.y <= 0 || p.zone === 'Middle';
 
-  function makeTruck(t) {
-    const g = geo(t), grp = new THREE.Group(); paintMats = [];
-    const P = () => { const m = M.paint(); paintMats.push(m); return m; };
-    const X = x => (t.L / 2 - x) * S;                         // front of the truck toward +X
-    const W = t.W * S, Wr = g.Wr * S, r = g.tr * S, lift = r * 2 + 0.25;   // body sits above the tire tops: a lifted stance
-    const beltY = lift + 2.9, roofY = lift + 5.6;
-    // wheels
-    const tw = 1.25, wz = (t.W / 2 - 5.5) * S;
-    for (const s of [-1, 1]) {
-      const f = wheel(t, r, tw); f.position.set(X(g.fa), r, s * wz); grp.add(f);
-      if (t.drw) for (const k of [0.52, 1.82]) { const w2 = wheel(t, r, tw); w2.position.set(X(g.ra), r, s * (Wr / 2 - k)); grp.add(w2); }
-      else { const b = wheel(t, r, tw); b.position.set(X(g.ra), r, s * wz); grp.add(b); }
-    }
-    // frame, axles, suspension blocks
-    for (const s of [-1, 1]) { const rl = box((t.L - 30) * S, 0.7, 0.35, M.frame, 0.08); rl.position.set(0, lift - 0.55, s * RAIL * S); grp.add(rl); }
-    for (const ax of [g.fa, g.ra]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, (t.drw && ax === g.ra ? g.Wr : t.W) * S - 1.2, 12), M.frame); a.rotation.x = Math.PI / 2; a.position.set(X(ax), r, 0); grp.add(a);
-      for (const s of [-1, 1]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, lift - r, 8), M.chrome); sp.position.set(X(ax), r + (lift - r) / 2, s * (RAIL - 3) * S); grp.add(sp); } }
-    // lower body: front clip + cab (doors) at full width
-    const front = box((g.cabEnd - 4) * S, beltY - lift, W, P(), 0.45); front.position.set(X((g.cabEnd + 4) / 2), (lift + beltY) / 2, 0); grp.add(front);
-    // hood bulge
-    const hood = box((g.ws - 8) * S, 0.5, W * 0.7, P(), 0.2); hood.position.set(X((g.ws + 8) / 2), beltY + 0.1, 0); grp.add(hood);
-    // greenhouse: side profile extruded across the truck (sloped windshield)
-    const sh = new THREE.Shape(); const x0 = X(g.ws), x1 = X(g.ws + 22), x2 = X(g.cabEnd - 5), x3 = X(g.cabEnd - 1);
-    sh.moveTo(x0, beltY); sh.lineTo(x1, roofY - 0.2); sh.lineTo(x2, roofY - 0.2); sh.lineTo(x3, beltY); sh.lineTo(x0, beltY);
-    const gh = extrude(sh, W - 1.4, M.glass, 0.3); grp.add(gh);
-    const rsh = new THREE.Shape(); rsh.moveTo(x1 - 0.25, roofY - 0.45); rsh.lineTo(x2 + 0.1, roofY - 0.45); rsh.lineTo(x2 + 0.1, roofY); rsh.lineTo(x1 - 0.1, roofY); rsh.lineTo(x1 - 0.25, roofY - 0.45);
-    const roof = extrude(rsh, W - 1.3, P(), 0.32); grp.add(roof);
-    // pillars (B and C) so the glass reads as doors
-    const bx = X(g.ws + 22 + (g.cabEnd - g.ws - 27) * 0.5);
-    for (const px of [bx, X(g.cabEnd - 3)]) { const pl = box(0.42, roofY - beltY, W - 1.1, P(), 0.12); pl.position.set(px, (roofY + beltY) / 2, 0); grp.add(pl); }
-    // mirrors
-    for (const s of [-1, 1]) { const mi = box(0.9, 0.7, 0.9, P(), 0.15); mi.position.set(X(g.ws + 6), beltY + 0.6, s * (W / 2 + 0.5)); grp.add(mi); }
-    // grille, headlights, amber marker
-    const gril = box(0.3, beltY - lift - 0.6, W * 0.62, M.trim, 0.1); gril.position.set(X(0.5), (lift + beltY) / 2 + 0.15, 0); grp.add(gril);
-    for (const s of [-1, 1]) { const hl = box(0.2, 0.32, W * 0.16, M.head, 0.08); hl.position.set(X(0.2), beltY - 0.55, s * W * 0.37); grp.add(hl);
-      const dr = box(0.18, 0.12, W * 0.2, M.drl, 0.05); dr.position.set(X(0.25), beltY - 0.95, s * W * 0.36); grp.add(dr); }
-    const fb = box(0.9, 1.0, W + 0.2, M.trim, 0.25); fb.position.set(X(1.5), lift + 0.3, 0); grp.add(fb);
-    // bed (walls + floor) or SUV rear
-    if (t.bed) { const bw = (t.drw ? Wr : W), bl = (t.L - g.cabEnd - 5) * S, bc = X((g.cabEnd + 3 + t.L - 2) / 2), bh = beltY - lift + 0.2;
-      const floor = box(bl, 0.3, bw - 0.6, M.trim, 0.1); floor.position.set(bc, lift + 0.6, 0); grp.add(floor);
-      for (const s of [-1, 1]) { const wall = box(bl, bh, 0.45, P(), 0.15); wall.position.set(bc, lift + bh / 2, s * (bw / 2 - 0.22)); grp.add(wall); }
-      const fw = box(0.45, bh, bw, P(), 0.15); fw.position.set(bc + bl / 2, lift + bh / 2, 0); grp.add(fw);
-      const tg = box(0.45, bh, bw, P(), 0.15); tg.position.set(bc - bl / 2, lift + bh / 2, 0); grp.add(tg);
-      for (const s of [-1, 1]) { const tl = box(0.2, bh * 0.5, 0.5, M.tail, 0.06); tl.position.set(bc - bl / 2 - 0.2, lift + bh * 0.62, s * (bw / 2 - 0.4)); grp.add(tl); }
-      const rb = box(0.9, 0.9, bw, M.trim, 0.25); rb.position.set(X(t.L - 1.5), lift + 0.2, 0); grp.add(rb);
-    } else {
-      const back = box((t.L - g.cabEnd + 2) * S, beltY - lift, W, P(), 0.45); back.position.set(X((g.cabEnd + t.L) / 2), (lift + beltY) / 2, 0); grp.add(back);
-      for (const s of [-1, 1]) { const tl = box(0.2, 0.9, 0.5, M.tail, 0.06); tl.position.set(X(t.L) - 0.1, beltY - 0.9, s * (W / 2 - 0.4)); grp.add(tl); }
-    }
-    grp.userData = { X, lift, r };
-    return grp;
-  }
-
-  /* the real truck: one generated crew cab model (crew.glb), stretched to each truck's wheelbase and width.
-     Measured in Blender: front axle +1.2215, rear axle -1.400, body half-width 0.89, rocker underside 0.645, tire radius ~0.43 */
-  const MOD = { fa: 1.2215, ra: -1.400, hw: 0.89, rocker: 0.645, r: 0.43 };
-  let base = null;
-  const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
-  const loader = new GLTFLoader().setDRACOLoader(draco);
-  loader.load('crew.glb?v=1', g => { base = g.scene;
-    base.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const m = o.material;
-      if (m) { m.roughness = 0.38; m.metalness = 0.35; m.envMapIntensity = 1.2; } } });
-    T.build(true); }, undefined, () => {});
-  function modelTruck(t) {
-    const g = geo(t), grp = new THREE.Group(), X = x => (t.L / 2 - x) * S;
-    const kx = (t.WB * S) / (MOD.fa - MOD.ra), kz = (t.W * S / 2) / MOD.hw;
-    const m = base.clone(); m.scale.set(kx, kx, kz); m.position.x = X(g.fa) - MOD.fa * kx; grp.add(m);
-    const r = MOD.r * kx;
-    if (t.drw) {   // add the outer dual on each side of the rear axle
-      for (const s of [-1, 1]) { const w = wheel(t, r, 1.2); w.position.set(X(g.ra), r, s * (MOD.hw * kz + 0.55)); grp.add(w); }
-    }
-    grp.userData = { X, lift: MOD.rocker * kx, r, kx, model: true };
-    return grp;
-  }
-
-  function placePods(t, intro) {
-    for (const o of [...pods, ...pools, ...plights]) truck.remove(o); pods = []; pools = []; plights = [];
-    const { X, lift, r, model } = truck.userData, pg = new THREE.CylinderGeometry(0.2, 0.2, 0.12, 16), g = geo(t);
-    PODS.forEach((p, i) => {
-      let x = X(p.x), y = lift - 0.08, z = p.y * S, px = x, pz = z;
-      if (p.zone.includes('wheel well')) { const ax = X(p.zone[0] === 'F' ? g.fa : g.ra); x = ax + (p.place.includes('front edge') ? 1 : -1) * r * 0.8; y = model ? r * 1.75 : lift + 0.05; px = x; }
-      else if (p.zone === 'Grille') { y = model ? lift * 1.65 : lift + 1.2; px = x + 2.2; }
-      else if (p.zone === 'Front bumper') { y = model ? lift * 1.05 : lift; px = x + 1.2; }
-      else if (p.zone === 'Rear bumper') { y = model ? lift * 1.05 : lift; px = x - 1.2; }
-      else if (p.zone === 'Side') pz = z * 1.08;
-      const m = new THREE.Mesh(pg, M.pod); m.position.set(x, y, z); m.userData.i = i; truck.add(m); pods.push(m); m.userData.px = px; m.userData.pz = pz;
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 7.5), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
-      pool.rotation.x = -Math.PI / 2; pool.position.set(m.userData.px, 0.02 + i * 0.0005, m.userData.pz); truck.add(pool); pools.push(pool);
-      m.userData.t0 = intro ? 0.3 + i * 0.07 : i * 0.025;
+  function setLightsQ(t, newTruck) {
+    const c = COUNTS[st.n], sp = Q34[t.ph], t0 = performance.now();
+    const keep = new Map(); lights.forEach(L => keep.set(L.k, L));
+    const hasBf = sp.some(s => s[2] === 'bf'); let si = 0;
+    lights = sp.map(([x, y, z], j) => {
+      let on = z === 'wr' || z === 'wf';
+      if (z === 'side') { on = c.side >= 4 || (c.side > 0 && si % 2 === 0); si++; }
+      if (z === 'bf') on = c.bump > 0;
+      if (z === 'gr') on = c.grille > 0 || (!hasBf && c.bump > 0);
+      const k = 'q' + j, old = newTruck ? null : keep.get(k);
+      return { k, x, y, w: on ? 1 : 0, v: old ? old.v : 0, t0: old ? 0 : t0 + j * 60, i: -1, zone: z };
     });
-    // a few real lights so the tires, rails and body underside pick up the glow
-    const groups = {}; PODS.forEach(p => { const k = p.zone.includes('well') ? p.zone + (p.y < 0) : p.zone + (p.y < 0); (groups[k] ||= []).push(p); });
-    Object.values(groups).slice(0, 8).forEach(arr => { const cx = arr.reduce((a, p) => a + p.x, 0) / arr.length, cy = arr.reduce((a, p) => a + p.y, 0) / arr.length;
-      const L = new THREE.PointLight(0xeaf4ff, 0, 14, 1.6); L.position.set(X(cx), lift * 0.6, cy * S * 1.05); L.userData.max = 9 + arr.length * 4; truck.add(L); plights.push(L); });
-    tweenStart = performance.now() / 1000;
+    dirty = true;
+  }
+  function setLights(t, newTruck) {
+    if (st.angle === 'q34') return setLightsQ(t, newTruck);
+    const pl = placer(t), all = layout(t, 30), now = PODS, t0 = performance.now();
+    const keep = new Map(); lights.forEach(L => keep.set(L.k, L));
+    const next = [];
+    now.forEach((p, i) => { if (!seen(p)) return;
+      const k = p.zone + '|' + Math.round(p.x / 6); const old = newTruck ? null : keep.get(k);
+      next.push({ k, x: pl.X(p.x), y: zoneY(pl.c, p.zone), w: p.zone === 'Middle' ? 0.55 : 1, v: old ? old.v : 0, t0: old ? 0 : t0 + next.length * 55, i, zone: p.zone }); });
+    // dark anchors: every place a light could go, so unused light in the "on" photo stays off
+    const used = new Set(now.map(p => p.zone));
+    all.forEach(p => { if (!seen(p) || used.has(p.zone)) return; const x = pl.X(p.x), y = zoneY(pl.c, p.zone);
+      if (next.some(L => Math.hypot((L.x - x) * IMG_A, L.y - y) < 0.03)) return;
+      const k = 'a|' + p.zone + '|' + Math.round(p.x / 6); const old = newTruck ? null : keep.get(k);
+      next.push({ k, x, y, w: 0, v: old ? old.v : 0, t0: 0, i: -1, zone: p.zone }); });
+    lights = next.slice(0, MAXL); dirty = true;
   }
 
-  T.build = (newTruck) => {
-    const t = st.truck;
-    if (newTruck || !truck || (base && !truck.userData.model)) { if (truck) scene.remove(truck); truck = base ? modelTruck(t) : makeTruck(t); scene.add(truck); }
-    placePods(t, newTruck);
-    ring.scale.setScalar(t.L / 232);
+  function fit(t) {
+    if (st.angle === 'q34') { const narrow = W < 640, dw = W * (narrow ? 1.18 : 1.04), dh = dw / IMG_A;
+      xf = [dw * dpr, dh * dpr, (W / 2 - 0.52 * dw) * dpr, (H * 0.5 - 0.57 * dh) * dpr]; dirty = true; placeMarks(); return; }
+    const pl = placer(t), tw = pl.front - pl.rear, cx = (pl.front + pl.rear) / 2;
+    const narrow = W < 640;
+    const dw = W * (narrow ? 0.97 : 0.9) / tw;
+    const dh = dw / IMG_A, cy = pl.c.wellY + 0.07;
+    let ox = W / 2 - cx * dw, oy = H * 0.54 - cy * dh;
+    xf = [dw * dpr, dh * dpr, ox * dpr, oy * dpr]; dirty = true; placeMarks();
+  }
+
+  api.resize = () => { const r = wrap.getBoundingClientRect(); if (!r.width) return;
+    dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); gl.viewport(0, 0, cv.width, cv.height);
+    if (st.truck) fit(st.truck); dirty = true; };
+  new ResizeObserver(api.resize).observe(wrap);
+
+  api.build = async newTruck => {
+    const t = st.truck, k = t.ph;
+    const ang = st.angle, kk = k + ang;
+    if (kk !== key) { wrap.classList.add('loading'); const want = kk;
+      const [a, b] = await Promise.all([load(`photos/${k}-${ang}-off.webp`), load(`photos/${k}-${ang}-on.webp`)]);
+      if (st.truck.ph + st.angle !== want) return;
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, a);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, b);
+      key = kk; loaded = true; wrap.classList.remove('loading'); lights = []; newTruck = true;
+      // warm the next likely picks so switching trucks is instant
+      TRUCKS.filter(x => x.make === t.make && x !== t).forEach(x => { load(`photos/${x.ph}-${ang}-off.webp`); load(`photos/${x.ph}-${ang}-on.webp`); });
+      const other = ang === 'q34' ? 'side' : 'q34'; load(`photos/${k}-${other}-off.webp`); load(`photos/${k}-${other}-on.webp`);
+    }
+    api.resize(); setLights(t, newTruck); placeMarks();
   };
-    T.highlight = i => pods.forEach((m, k) => m.scale.setScalar(k === i ? 2.2 : 1));
-  T.resize = () => { const r = cv.parentElement.getBoundingClientRect(); if (!r.width) return;
-    renderer.setSize(r.width, r.height, false); composer.setSize(r.width, r.height); bloom.resolution.set(r.width, r.height);
-    cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); if (!T.sized) { T.sized = 1; camTo = new THREE.Vector3(...CAMS.hero).multiplyScalar(far()); } };
-  new ResizeObserver(T.resize).observe(cv.parentElement);
 
-  const CAMS = { hero: [27, 8.5, 30], side: [0, 5.5, 40], under: [20, 1.3, 17], top: [0.01, 52, 0] };
-  let camTo = null;
-  $('#cams').onclick = e => { const b = e.target.closest('button'); if (!b) return;
-    $$('#cams button').forEach(x => x.classList.toggle('on', x === b));
-    camTo = new THREE.Vector3(...CAMS[b.dataset.cam]).multiplyScalar(far()); ctl.autoRotate = b.dataset.cam === 'hero'; };
-  const far = () => Math.max(1, 1.35 / cam.aspect);
-  cam.position.set(58, 22, 58); camTo = new THREE.Vector3(...CAMS.hero); ctl.target.set(0, 4.2, 0);
+  api.highlight = i => { hotI = i; dirty = true; placeMarks(); };
 
-  $('#lightsBtn').onclick = e => { st.on = !st.on; e.currentTarget.setAttribute('aria-pressed', st.on); e.currentTarget.textContent = st.on ? 'Lights On' : 'Lights Off';
-    tweenStart = performance.now() / 1000; pods.forEach((m, i) => m.userData.t0 = i * 0.03); };
+  // numbered markers for the lights the camera can see
+  function placeMarks() {
+    if (!loaded) { marks.innerHTML = ''; return; }
+    const sx = xf[0] / dpr, sy = xf[1] / dpr, ox = xf[2] / dpr, oy = xf[3] / dpr;
+    let hp = hotI >= 0 ? PODS[hotI] : null, target = -1;
+    if (hp) { // a passenger-side light points at its mirror on the near side
+      let best = 1e9; lights.forEach((L, j) => { if (L.i < 0) return; const q = PODS[L.i]; if (q.zone !== hp.zone) return;
+        const d = Math.abs(q.x - hp.x); if (d < best) { best = d; target = j; } }); }
+    marks.innerHTML = lights.map((L, j) => L.i < 0 ? '' :
+      `<span class="pm${j === target ? ' on' : ''}" style="left:${(ox + L.x * sx).toFixed(1)}px;top:${(oy + L.y * sy).toFixed(1)}px" data-i="${L.i}">${L.i + 1}</span>`).join('');
+  }
 
-  // pointer picking on pods
-  const ray = new THREE.Raycaster(), mv = new THREE.Vector2();
-  cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mv.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
-    ray.setFromCamera(mv, cam); ray.params.Mesh = {}; const hit = ray.intersectObjects(pods.map(p => { p.scale.setScalar(p.scale.x); return p; }), false)[0];
-    const sr = $('.stage').getBoundingClientRect();
-    if (hit) hot(hit.object.userData.i, e.clientX - sr.left, e.clientY - sr.top); else if (st.hot >= 0) hot(-1); });
+  // hover the photo: nearest visible light
+  cv.addEventListener('pointermove', e => { if (!loaded) return; const r = cv.getBoundingClientRect();
+    const sx = xf[0] / dpr, sy = xf[1] / dpr, ox = xf[2] / dpr, oy = xf[3] / dpr;
+    const ux = (e.clientX - r.left - ox) / sx, uy = (e.clientY - r.top - oy) / sy;
+    let best = 0.045, bi = -1; lights.forEach(L => { if (L.i < 0) return; const d = Math.hypot((L.x - ux) * IMG_A, L.y - uy); if (d < best) { best = d; bi = L.i; } });
+    if (bi !== st.hot) hot(bi, e.clientX - wrap.closest('.stage').getBoundingClientRect().left, e.clientY - wrap.closest('.stage').getBoundingClientRect().top);
+  });
+  cv.addEventListener('pointerleave', () => hot(-1));
 
-  const clock = new THREE.Clock();
-  (function loop() {
+  $('#lightsBtn').onclick = () => { st.on = !st.on; masterTo = st.on ? 1 : 0;
+    $('#lightsBtn').setAttribute('aria-pressed', st.on); $('#lightsBtn').textContent = st.on ? 'Lights On' : 'Lights Off';
+    if (st.on) { const t0 = performance.now(); lights.forEach((L, j) => { L.v = 0; L.t0 = t0 + j * 55; }); } };
+
+  document.querySelectorAll('#angles button').forEach(b => b.onclick = () => { if (st.angle === b.dataset.a) return; st.angle = b.dataset.a;
+    document.querySelectorAll('#angles button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    $('#pnote').hidden = st.angle !== 'side'; hot(-1); api.build(true); });
+  const L4 = new Float32Array(MAXL * 4);
+  (function loop(now) {
     requestAnimationFrame(loop);
-    if (st.view !== '3d') return;
-    const now = performance.now() / 1000, el = now - tweenStart;
-    if (camTo) { cam.position.lerp(camTo, 0.06); if (cam.position.distanceTo(camTo) < 0.3) camTo = null; }
-    pods.forEach((m, i) => { const k = Math.min(1, Math.max(0, (el - m.userData.t0) / 0.25)), v = st.on ? k : 1 - k;
-      m.material = v > 0.5 ? M.pod : M.podOff; pools[i].material.opacity = v * 0.8; });
-    const on = st.on ? Math.min(1, el / (0.4 + pods.length * 0.05)) : Math.max(0, 1 - el / 0.4);
-    plights.forEach(L => L.intensity = L.userData.max * on);
-    ctl.update(clock.getDelta()); composer.render();
-  })();
-  T.ready = true; T.resize(); T.build(true);
+    if (!loaded || st.view !== 'photo') return;
+    master += (masterTo - master) * 0.12; if (Math.abs(masterTo - master) > 0.002) dirty = true;
+    lights.forEach(L => { let to = L.w; if (now < L.t0) to = 0;
+      else if (L.w && now - L.t0 < 160) to = L.w * (Math.sin((now - L.t0) * 0.09) > -0.2 ? 1 : 0.15); // quick strike flicker
+      if (hotI >= 0 && L.i >= 0) to *= (PODS[L.i] && L.i === hotI) || (L.i >= 0 && markOn(L)) ? 1.35 : 0.4;
+      const nv = L.v + (to - L.v) * 0.22; if (Math.abs(nv - L.v) > 0.001) dirty = true; L.v = nv; });
+    if (!dirty) return; dirty = false;
+    L4.fill(0); lights.forEach((L, j) => { L4[j * 4] = L.x; L4[j * 4 + 1] = L.y; L4[j * 4 + 2] = L.v; });
+    gl.uniform2f(u.view, cv.width, cv.height); gl.uniform4f(u.xf, ...xf); gl.uniform4fv(u.L, L4);
+    gl.uniform1i(u.n, lights.length); gl.uniform1f(u.asp, IMG_A); gl.uniform1f(u.master, master);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  })(0);
+  function markOn(L) { const el = marks.querySelector('.pm.on'); return el && +el.dataset.i === L.i; }
+
+  api.resize();
+  window.__kb = { lights: () => lights, master: () => master, loaded: () => loaded, xf: () => xf };
+  return api;
 })();
 
 fitMakes();
