@@ -37,7 +37,7 @@ const STOCK_FT = 17, SLACK_IN = 12, RAIL = 17;   // stock lead per light; drop +
 const PACK_PRICE = 55;                           // 84-chip pack of 4 (the store's price)
 
 /* ---------------- state ---------------- */
-const st = { truck: TRUCKS[3], year: 2022, n: 16, color: '#0c0d10', on: true, hot: -1, view: 'photo', angle: 'q34', style: 'white', tint: [1, .12, .1], wheel: 0, zone: null };
+const st = { both: false, truck: TRUCKS[3], year: 2022, n: 16, color: '#0c0d10', on: true, hot: -1, view: 'photo', angle: 'q34', style: 'white', tint: [1, .12, .1], wheel: 0, zone: null };
 
 /* ---------------- geometry of a truck (inches, x from front bumper, y across: driver side negative) ---------------- */
 function geo(t) {
@@ -141,21 +141,23 @@ $('#zones').onclick = e => { const b = e.target.closest('button'); if (!b || b.d
 // ITM's three rock light styles, with the kit prices from the store (4 to 20 lights)
 const STYLES = {
   white: { swatch: null },
-  switchback: { swatch: { White: [1, 1, 1], Amber: [1, .5, .06] }, price: { 8: 380, 12: 500, 16: 600, 20: 700 }, name: 'Switchback', page: '../pages/switchback-rock-lights/' },
-  rgbw: { swatch: { Red: [1, .1, .08], Blue: [.12, .35, 1], Green: [.12, 1, .28], Amber: [1, .5, .06], Purple: [.62, .16, 1], Ice: [.42, .86, 1] }, price: { 8: 385, 12: 505, 16: 605, 20: 705 }, name: 'RGBW', page: '../products/4pc-rgbw-rock-light-kit/' },
+  switchback: { swatch: { Both: 'both', White: [1, 1, 1], Amber: [1, .5, .06] }, price: { 8: 380, 12: 500, 16: 600, 20: 700 }, name: 'Switchback', page: '../pages/switchback-rock-lights/' },
+  rgbw: { swatch: { White: [1, 1, 1], Red: [1, .1, .08], Green: [.12, 1, .28], Blue: [.12, .35, 1] }, price: { 8: 385, 12: 505, 16: 605, 20: 705 }, name: 'RGBW', page: '../products/4pc-rgbw-rock-light-kit/' },
 };
 let tintName = '';
 function drawSwatches() {
   const sw = STYLES[st.style].swatch; $('#swatches').hidden = !sw; if (!sw) return;
-  const names = Object.keys(sw); if (!sw[tintName]) tintName = st.style === 'switchback' ? 'Amber' : names[0];
-  st.tint = sw[tintName];
-  $('#swatches').innerHTML = names.map(n => `<button data-c="${n}" class="${n === tintName ? 'on' : ''}" aria-label="${n}" title="${n}" style="--sw:rgb(${sw[n].map(v => Math.round(v * 255))})"></button>`).join('');
+  const names = Object.keys(sw); if (!sw[tintName]) tintName = st.style === 'switchback' ? 'Both' : 'Red';
+  st.tint = sw[tintName] === 'both' ? [1, 1, 1] : sw[tintName]; st.both = sw[tintName] === 'both';
+  const bg = n => sw[n] === 'both' ? 'linear-gradient(135deg,#fff 0 50%,rgb(255,128,15) 50% 100%)' : `rgb(${sw[n].map(v => Math.round(v * 255))})`;
+  $('#swatches').innerHTML = names.map(n => `<button data-c="${n}" class="${n === tintName ? 'on' : ''}" aria-label="${n === 'Both' ? 'White and amber' : n}" title="${n === 'Both' ? 'White and amber' : n}" style="--sw:${bg(n)}"><span>${n === 'Both' ? 'White + Amber' : n}</span></button>`).join('');
 }
 $('#swatches').onclick = e => { const b = e.target.closest('button'); if (!b) return; tintName = b.dataset.c; drawSwatches(); $('#styleNote').textContent = styleNote(); };
 const styleNote = () => ({
   white: 'Pure white, the look most trucks run.',
-  switchback: `Switchback: ${tintName.toLowerCase()} shown. Each light runs white or amber from the remote or app. Kits come in 4 to 20 lights.`,
-  rgbw: `RGBW: ${tintName.toLowerCase()} shown. Any color from the app, or white on the road. Kits come in 4 to 20 lights.`,
+  switchback: tintName === 'Both' ? 'Switchback: every light does white and amber. Shown switching between the two, like it does on the truck. Kits come in 4 to 20 lights.'
+    : `Switchback: ${tintName.toLowerCase()} shown. Each light runs white or amber from the remote or app. Kits come in 4 to 20 lights.`,
+  rgbw: `RGBW: ${tintName.toLowerCase()} shown. Red, green, blue and a true white from the remote or app. Kits come in 4 to 20 lights.`,
 })[st.style];
 $('#segStyle').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.style = b.dataset.s;
   $$('#segStyle button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
@@ -330,14 +332,16 @@ const P = (() => {
       vec3 a = texture2D(uOff, uv).rgb, b = texture2D(uOn, uv).rgb;
       vec3 d = max(b - a, 0.);
       float m = smoothstep(0.015, 0.06, max(d.r, max(d.g, d.b)));
-      float sg = 0., sw = 0.;
+      float sg = 0., sw = 0., syn = 0.;
       for (int i = 0; i < ${MAXL}; i++) { if (i >= uN) break; vec4 L = uL[i];
         float dx = (uv.x - L.x) * uAsp, dy = uv.y - L.y;
         dy *= dy > 0. ? 0.3 : 0.85;                       // floor reflections run straight down
         float g = exp(-(dx * dx + dy * dy) / 0.0028);
-        sg += g; sw += g * L.z; }
+        sg += g; sw += g * L.z;
+        if (L.w > 0.) { float px = (uv.x - L.x) * uAsp / 0.075, py = (uv.y - L.y - 0.045) / (uv.y > L.y + 0.045 ? 0.05 : 0.018);
+          syn += L.w * L.z * exp(-(px * px + py * py)); } }
       float w = sg > 0. ? sw / sg : 0.;
-      vec3 rock = d * m * w;
+      vec3 rock = d * m * w * 1.35 + vec3(.95, .97, 1.) * min(syn, 1.2) * .42 * smoothstep(.45, .6, uv.y);
       float l = dot(rock, vec3(.299, .587, .114));
       vec3 tinted = uTint * l * 1.9 + vec3(max(l - .45, 0.)) * .7;   // colored light, hot white core
       rock = mix(rock, tinted, uColor);
@@ -387,13 +391,13 @@ const P = (() => {
     const c = COUNTS[st.n], sp = Q34[t.ph], t0 = performance.now();
     const keep = new Map(); lights.forEach(L => keep.set(L.k, L));
     const hasBf = sp.some(s => s[2] === 'bf'); let si = 0;
-    lights = sp.map(([x, y, z], j) => {
+    lights = sp.map(([x, y, z], j) => { if (z === 'gr') y += 0.1;
       let on = z === 'wr' || z === 'wf';
       if (z === 'side') { on = c.side >= 4 || (c.side > 0 && si % 2 === 0); si++; }
       if (z === 'bf') on = c.bump > 0;
       if (z === 'gr') on = c.grille > 0 || (!hasBf && c.bump > 0);
       const k = 'q' + j, old = newTruck ? null : keep.get(k);
-      return { k, x, y, w: on ? 1 : 0, v: old ? old.v : 0, t0: old ? 0 : t0 + j * 60, i: -1, zone: z };
+      return { k, syn: z === 'bf' || z === 'gr' ? 1 : 0, x, y, w: on ? 1 : 0, v: old ? old.v : 0, t0: old ? 0 : t0 + j * 60, i: -1, zone: z };
     });
     dirty = true;
   }
@@ -405,7 +409,7 @@ const P = (() => {
     now.forEach((p, i) => { if (!seen(p)) return;
       const k = p.zone + '|' + Math.round(p.x / 6); const old = newTruck ? null : keep.get(k);
       const bp = p.zone === 'Rear bumper' ? BUMP[t.ph].rb : p.zone === 'Front bumper' ? BUMP[t.ph].fb : null;
-      next.push({ k, x: bp ? bp[0] : pl.X(p.x), y: bp ? bp[1] : zoneY(pl.c, p.zone), w: p.zone === 'Middle' ? 0.55 : 1, v: old ? old.v : 0, t0: old ? 0 : t0 + next.length * 55, i, zone: p.zone }); });
+      next.push({ k, syn: /bumper/.test(p.zone) ? 1 : 0, x: bp ? bp[0] : pl.X(p.x), y: bp ? bp[1] : zoneY(pl.c, p.zone), w: p.zone === 'Middle' ? 0.55 : 1, v: old ? old.v : 0, t0: old ? 0 : t0 + next.length * 55, i, zone: p.zone }); });
     // dark anchors: every place a light could go, so unused light in the "on" photo stays off
     const used = new Set(now.map(p => p.zone));
     all.forEach(p => { if (!seen(p) || used.has(p.zone)) return; const x = pl.X(p.x), y = zoneY(pl.c, p.zone);
@@ -417,7 +421,7 @@ const P = (() => {
 
   function fit(t) {
     if (st.angle === 'q34') { const narrow = W < 640, dw = W * (narrow ? 1.18 : 1.04), dh = dw / IMG_A;
-      xf = [dw * dpr, dh * dpr, (W / 2 - 0.52 * dw) * dpr, (H * 0.5 - 0.57 * dh) * dpr]; dirty = true; placeMarks(); return; }
+      xf = [dw * dpr, dh * dpr, (W / 2 - 0.52 * dw) * dpr, (H * 0.5 - 0.53 * dh) * dpr]; dirty = true; placeMarks(); return; }
     const pl = placer(t), tw = pl.front - pl.rear, cx = (pl.front + pl.rear) / 2;
     const narrow = W < 640;
     const dw = W * (narrow ? 0.97 : 0.9) / tw;
@@ -500,10 +504,11 @@ const P = (() => {
       const nv = L.v + (to - L.v) * 0.22; if (Math.abs(nv - L.v) > 0.001) dirty = true; L.v = nv; });
     const wt = st.wheel && wlKey === key ? (st.wheel === 10 ? 1 : 0.62) * (st.zone && !/wells|wheel/.test(st.zone) ? 0.06 : 1) : 0;
     if (Math.abs(wt - wheelV) > 0.002) { wheelV += (wt - wheelV) * 0.12; dirty = true; }
-    const ct = st.style !== 'white' && st.tint.some(v => v < 0.99) ? 1 : 0; if (Math.abs(ct - colorV) > 0.002) { colorV += (ct - colorV) * 0.15; dirty = true; }
-    for (let k = 0; k < 3; k++) { const tv = st.tint[k]; if (Math.abs(tv - tintV[k]) > 0.002) { tintV[k] += (tv - tintV[k]) * 0.15; dirty = true; } }
+    const ct = st.style !== 'white' && (st.both || st.tint.some(v => v < 0.99)) ? 1 : 0; if (Math.abs(ct - colorV) > 0.002) { colorV += (ct - colorV) * 0.15; dirty = true; }
+    const AMB = [1, .5, .06], sw = st.both ? (Math.sin(now / 900) > 0 ? AMB : [1, 1, 1]) : st.tint;
+    for (let k = 0; k < 3; k++) { const tv = sw[k]; if (Math.abs(tv - tintV[k]) > 0.002) { tintV[k] += (tv - tintV[k]) * (st.both ? 0.06 : 0.15); dirty = true; } }
     if (!dirty) return; dirty = false;
-    L4.fill(0); lights.forEach((L, j) => { L4[j * 4] = L.x; L4[j * 4 + 1] = L.y; L4[j * 4 + 2] = L.v; });
+    L4.fill(0); lights.forEach((L, j) => { L4[j * 4] = L.x; L4[j * 4 + 1] = L.y; L4[j * 4 + 2] = L.v; L4[j * 4 + 3] = L.syn || 0; });
     gl.uniform2f(u.view, cv.width, cv.height); gl.uniform4f(u.xf, ...xf); gl.uniform4fv(u.L, L4);
     gl.uniform1i(u.n, lights.length); gl.uniform1f(u.asp, IMG_A); gl.uniform1f(u.master, master); gl.uniform1f(u.wheel, wheelV); gl.uniform1f(u.color, colorV); gl.uniform3f(u.tint, ...tintV);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
