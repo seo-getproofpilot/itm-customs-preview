@@ -305,3 +305,7 @@ select:focus{outline:2px solid var(--blue-hi);outline-offset:1px}
 .k-lock{width:12px;height:12px;border-radius:50%;background:#07080B;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
 .lay .map-key{padding:14px 22px 18px}
 @media (max-width:640px){.lay-map{aspect-ratio:1/2.1}}
+
+/* switchback white + amber: the overhead flips with the photo */
+#map.both .lc{animation:sbflip 5.65s steps(1) infinite}
+@keyframes sbflip{0%{stop-color:rgb(255,250,242)}50%{stop-color:rgb(255,148,52)}}

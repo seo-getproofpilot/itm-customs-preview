@@ -289,11 +289,12 @@ function drawMap() {
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   const el = (tag, a, parent) => { const e = document.createElementNS(SVGNS, tag); for (const k in a) e.setAttribute(k, a[k]); (parent || root).appendChild(e); return e; };
   const sw = STYLES[st.style].swatch, tc = st.style === 'white' || !sw || st.both ? [1, .98, .95] : st.tint;
+  svg.classList.toggle('both', !!st.both && st.style === 'switchback');
   const rgb = `rgb(${tc.map(v => Math.round(40 + v * 215)).join(',')})`;
   svg.style.setProperty('--lc', rgb);
   svg.innerHTML = `<defs>
-    <radialGradient id="pool"><stop offset="0" stop-color="${rgb}" stop-opacity=".92"/><stop offset=".3" stop-color="${rgb}" stop-opacity=".5"/><stop offset=".62" stop-color="${rgb}" stop-opacity=".12"/><stop offset="1" stop-color="${rgb}" stop-opacity="0"/></radialGradient>
-    <radialGradient id="hotc"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".4" stop-color="${rgb}" stop-opacity=".5"/><stop offset="1" stop-color="${rgb}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pool"><stop offset="0" class="lc" style="stop-color:${rgb}" stop-opacity=".92"/><stop offset=".3" class="lc" style="stop-color:${rgb}" stop-opacity=".5"/><stop offset=".62" class="lc" style="stop-color:${rgb}" stop-opacity=".12"/><stop offset="1" class="lc" style="stop-color:${rgb}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="hotc"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".4" class="lc" style="stop-color:${rgb}" stop-opacity=".5"/><stop offset="1" class="lc" style="stop-color:${rgb}" stop-opacity="0"/></radialGradient>
     <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter><filter id="wash" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="14"/></filter></defs>`;
   const root = el('g', vert ? { transform: 'rotate(90)' } : {}, svg);
   const prev = MAPKEYS, keys = new Set(), fresh = !prev;
@@ -395,8 +396,8 @@ const P = (() => {
       for (int i = 0; i < ${MAXL}; i++) { if (i >= uN) break; vec4 L = uL[i];
         float dx = (uv.x - L.x) * uAsp, dy = uv.y - L.y;
         dy *= dy > 0. ? 0.5 : 0.9;                        // floor reflections run down a little
-        float g = pow(dx * dx + dy * dy + 0.0045, -1.6);  // soft inverse-distance split, no hard seams
-        sg += g; sw += g * L.z;
+        float g = pow(dx * dx + dy * dy + 0.005, -1.3);   // soft inverse-distance split, no hard seams
+        sg += g * mix(0.45, 1., step(0.01, L.z)); sw += g * L.z;   // unlit spots pull less, so lit areas stay bright and edges fade
         if (L.w > 0.) { float px = (uv.x - L.x) * uAsp / 0.075, py = (uv.y - L.y - 0.045) / (uv.y > L.y + 0.045 ? 0.05 : 0.018);
           syn += L.w * L.z * exp(-(px * px + py * py)); } }
       float w = sg > 0. ? sw / sg : 0.;
@@ -456,7 +457,9 @@ const P = (() => {
       if (z === 'bf') on = c.bump > 0;
       if (z === 'gr') on = c.grille > 0 || (!hasBf && c.bump > 0);
       const k = 'q' + j, old = newTruck ? null : keep.get(k);
-      return { k, syn: z === 'bf' || z === 'gr' ? 1 : 0, x, y, w: on ? 1 : 0, v: old ? old.v : 0, t0: old ? 0 : t0 + j * 60, i: -1, zone: z };
+      // more lights in an area = that area burns brighter, since the photo only has fixed spots
+      const amt = z === 'bf' ? .7 + .2 * c.bump : z === 'gr' ? .6 + .2 * c.grille : z === 'side' ? .75 + .08 * c.side : 1;
+      return { k, syn: z === 'bf' || z === 'gr' ? 1 : 0, x, y, w: on ? amt : 0, v: old ? old.v : 0, t0: old ? 0 : t0 + j * 60, i: -1, zone: z };
     });
     dirty = true;
   }
@@ -468,7 +471,7 @@ const P = (() => {
     now.forEach((p, i) => { if (!seen(p)) return;
       const k = p.zone + '|' + Math.round(p.x / 6); const old = newTruck ? null : keep.get(k);
       const bp = p.zone === 'Rear bumper' ? BUMP[t.ph].rb : p.zone === 'Front bumper' ? BUMP[t.ph].fb : null;
-      next.push({ k, syn: /bumper/.test(p.zone) ? 1 : 0, x: bp ? bp[0] : pl.X(p.x), y: bp ? bp[1] : zoneY(pl.c, p.zone), w: p.zone === 'Middle' ? 0.55 : 1, v: old ? old.v : 0, t0: old ? 0 : t0 + next.length * 55, i, zone: p.zone }); });
+      next.push({ k, syn: /bumper/.test(p.zone) ? 1 : 0, x: bp ? bp[0] : pl.X(p.x), y: bp ? bp[1] : zoneY(pl.c, p.zone), w: p.zone === 'Middle' ? 0.8 : /bumper/.test(p.zone) ? .7 + .2 * now.filter(q => q.zone === p.zone).length : 1, v: old ? old.v : 0, t0: old ? 0 : t0 + next.length * 55, i, zone: p.zone }); });
     // dark anchors: every place a light could go, so unused light in the "on" photo stays off
     const used = new Set(now.map(p => p.zone));
     all.forEach(p => { if (!seen(p) || used.has(p.zone)) return; const x = pl.X(p.x), y = zoneY(pl.c, p.zone);
