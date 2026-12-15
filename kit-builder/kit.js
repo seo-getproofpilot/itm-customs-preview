@@ -35,9 +35,30 @@ const COUNTS = {
 };
 const STOCK_FT = 17, SLACK_IN = 12, RAIL = 17;   // stock lead per light; drop + plug slack; frame rail offset from center
 const PACK_PRICE = 55;                           // 84-chip pack of 4 (the store's price)
+/* a layout is a set of filled spots: sides are fractions along the rocker (mirrored both sides),
+   bumpers are 0 / .5 / 1 across, grille -1 / 1, middle four spots front to back */
+const spread = k => !k ? [] : k === 1 ? [.5] : [...Array(k)].map((_, i) => i / (k - 1));
+const BSLOT = [0, .5, 1], GSLOT = [-1, 1], MSLOT = [0, 1 / 3, 2 / 3, 1], SIDE_MAX = 6;
+function presetCfg(n) { const c = COUNTS[n], b = c.bump === 3 ? [0, .5, 1] : c.bump === 2 ? [0, 1] : [];
+  return { side: spread(c.side), bf: [...b], br: [...b], gr: c.grille ? [-1, 1] : [], mid: c.mid ? [...MSLOT] : [] }; }
+const FULL = { side: spread(SIDE_MAX), bf: BSLOT, br: BSLOT, gr: GSLOT, mid: MSLOT };
+const total = c => 8 + c.side.length * 2 + c.bf.length + c.br.length + c.gr.length + c.mid.length;
+const sig = c => ['side', 'bf', 'br', 'gr', 'mid'].map(k => [...c[k]].sort((a, b) => a - b).map(v => Math.round(v * 1000)).join(',')).join('|');
+const presetOf = c => { const s = sig(c); return +Object.keys(COUNTS).find(n => sig(presetCfg(+n)) === s) || 0; };
+const has = (arr, v) => arr.some(x => Math.abs(x - v) < 1e-3);
+const colorCap = () => st.style !== 'white';
+function describe(c) {
+  const parts = ['2 in each wheel well'];
+  if (c.side.length) parts.push(`${c.side.length} down each side`);
+  if (c.bf.length) parts.push(`${c.bf.length} under the front bumper`);
+  if (c.br.length) parts.push(`${c.br.length} under the rear bumper`);
+  if (c.gr.length) parts.push(`${c.gr.length} in the grille`);
+  if (c.mid.length) parts.push(`${c.mid.length} down the middle`);
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1) : parts[0];
+}
 
 /* ---------------- state ---------------- */
-const st = { both: false, truck: TRUCKS[3], year: 2022, n: 16, color: '#0c0d10', on: true, hot: -1, view: 'photo', angle: 'q34', style: 'white', tint: [1, .12, .1], wheel: 0, zone: null };
+const st = { cfg: null, both: false, truck: TRUCKS[3], year: 2022, n: 16, color: '#0c0d10', on: true, hot: -1, view: 'photo', angle: 'q34', style: 'white', tint: [1, .12, .1], wheel: 0, zone: null };
 
 /* ---------------- geometry of a truck (inches, x from front bumper, y across: driver side negative) ---------------- */
 function geo(t) {
@@ -48,29 +69,26 @@ function geo(t) {
   return { fa, ra, Wr, cabEnd, ws, tr, mod: { x: t.fo + 14, y: 0 } };
 }
 
-function layout(t, n = st.n) {
-  const g = geo(t), c = COUNTS[n], P = [];
-  const add = (x, y, zone, place) => P.push({ x, y, zone, place });
+function layout(t, c = st.cfg) {
+  const g = geo(t), P = [];
+  const add = (x, y, zone, place, slot) => P.push({ x, y, zone, place, slot });
   const wy = t.W / 2 - 13, wyr = g.Wr / 2 - (t.drw ? 26 : 13);
   // wheel wells: front and back edge of each well
-  if (c.ww) for (const [ax, nm, yy] of [[g.fa, 'Front', wy], [g.ra, 'Rear', wyr]]) for (const s of [-1, 1]) {
-    add(ax - g.tr * 0.72, s * yy, `${nm} wheel well`, `${s < 0 ? 'Driver' : 'Passenger'}, front edge`);
-    add(ax + g.tr * 0.72, s * yy, `${nm} wheel well`, `${s < 0 ? 'Driver' : 'Passenger'}, back edge`);
+  for (const [ax, nm, yy] of [[g.fa, 'Front', wy], [g.ra, 'Rear', wyr]]) for (const s of [-1, 1]) {
+    add(ax - g.tr * 0.72, s * yy, `${nm} wheel well`, `${s < 0 ? 'Driver' : 'Passenger'}, front edge`, { k: 'ww' });
+    add(ax + g.tr * 0.72, s * yy, `${nm} wheel well`, `${s < 0 ? 'Driver' : 'Passenger'}, back edge`, { k: 'ww' });
   }
-  // sides: spread along the rockers between the wells
-  if (c.side) { const a = g.fa + g.tr + 14, b = g.ra - g.tr - 14;
-    for (const s of [-1, 1]) for (let i = 0; i < c.side; i++) {
-      const x = c.side === 1 ? (a + b) / 2 : a + (b - a) * i / (c.side - 1);
-      add(x, s * (t.W / 2 - 9), 'Side', `${s < 0 ? 'Driver' : 'Passenger'} side, ${i + 1} of ${c.side}`);
-    } }
+  // sides: along the rockers between the wells, mirrored
+  const sa = g.fa + g.tr + 14, sb = g.ra - g.tr - 14, sd = [...c.side].sort((a, b) => a - b);
+  for (const s of [-1, 1]) sd.forEach((f, i) => add(sa + (sb - sa) * f, s * (t.W / 2 - 9), 'Side', `${s < 0 ? 'Driver' : 'Passenger'} side, ${i + 1} of ${sd.length}`, { k: 'side', v: f }));
   // bumpers
-  if (c.bump) for (const [x, nm] of [[3, 'Front bumper'], [t.L - 4, 'Rear bumper']]) for (let i = 0; i < c.bump; i++) {
-    const span = (nm[0] === 'R' ? g.Wr : t.W) - 34, y = c.bump === 1 ? 0 : -span / 2 + span * i / (c.bump - 1);
-    add(x, y, nm, c.bump === 3 ? ['Driver end', 'Center', 'Passenger end'][i] : (i ? 'Passenger end' : 'Driver end'));
+  const BN = f => f < .25 ? 'Driver end' : f > .75 ? 'Passenger end' : 'Center';
+  for (const [x, nm, k, w] of [[3, 'Front bumper', 'bf', t.W], [t.L - 4, 'Rear bumper', 'br', g.Wr]]) {
+    const span = w - 34; [...c[k]].sort((a, b) => a - b).forEach(f => add(x, -span / 2 + span * f, nm, BN(f), { k, v: f }));
   }
-  if (c.grille) for (const s of [-1, 1]) add(14, s * 13, 'Grille', s < 0 ? 'Driver side' : 'Passenger side');
-  if (c.mid) { const a = g.fa + 26, b = g.ra - 20;
-    for (let i = 0; i < c.mid; i++) add(a + (b - a) * i / (c.mid - 1), 0, 'Middle', `${i + 1} of ${c.mid}, front to back`); }
+  [...c.gr].sort((a, b) => a - b).forEach(s => add(14, s * 13, 'Grille', s < 0 ? 'Driver side' : 'Passenger side', { k: 'gr', v: s }));
+  { const a = g.fa + 26, b = g.ra - 20, m = [...c.mid].sort((a, b) => a - b);
+    m.forEach((f, i) => add(a + (b - a) * f, 0, 'Middle', `${i + 1} of ${m.length}, front to back`, { k: 'mid', v: f })); }
   // wire: module -> nearest frame rail -> along the rail -> out to the light
   for (const p of P) {
     const m = g.mod, rail = p.y < 0 ? -RAIL : RAIL;
@@ -79,6 +97,40 @@ function layout(t, n = st.n) {
     p.path = pts; p.ft = Math.max(3, Math.ceil((len + SLACK_IN) / 12));
   }
   return P;
+}
+
+/* empty spots a buyer can fill: the biggest gaps along each rocker, plus every open bumper, grille and middle spot */
+function ghosts(t, c = st.cfg) {
+  if (colorCap() && total(c) >= 20) return [];
+  const g = geo(t), G = [], add = (x, y, zone, slot, place) => G.push({ x, y, zone, slot, place });
+  if (c.side.length < SIDE_MAX) {
+    const s = [...c.side].sort((a, b) => a - b), f = [];
+    if (!s.length) f.push(0, .5, 1); else {
+      if (s[0] > .15) f.push(0);
+      for (let i = 1; i < s.length; i++) if (s[i] - s[i - 1] > .2) f.push((s[i] + s[i - 1]) / 2);
+      if (s.at(-1) < .85) f.push(1);
+    }
+    const sa = g.fa + g.tr + 14, sb = g.ra - g.tr - 14;
+    f.forEach(v => { for (const sd of [-1, 1]) add(sa + (sb - sa) * v, sd * (t.W / 2 - 9), 'Side', { k: 'side', v }, 'A pair, one under each rocker'); });
+  }
+  for (const [x, k, w, nm] of [[3, 'bf', t.W, 'Front bumper'], [t.L - 4, 'br', g.Wr, 'Rear bumper']]) {
+    const span = w - 34; BSLOT.filter(v => !has(c[k], v)).forEach(v => add(x, -span / 2 + span * v, nm, { k, v }, 'One light'));
+  }
+  GSLOT.filter(v => !has(c.gr, v)).forEach(v => add(14, v * 13, 'Grille', { k: 'gr', v }, 'One light'));
+  { const a = g.fa + 26, b = g.ra - 20; MSLOT.filter(v => !has(c.mid, v)).forEach(v => add(a + (b - a) * v, 0, 'Middle', { k: 'mid', v }, 'One light, under the frame')); }
+  return G;
+}
+function toggle(slot) {
+  const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 3200); };
+  if (slot.k === 'ww') return toast('Every kit keeps 2 lights in each wheel well, one at the front edge and one at the back.');
+  const arr = st.cfg[slot.k], i = arr.findIndex(x => Math.abs(x - slot.v) < 1e-3), adding = i < 0;
+  if (adding && colorCap() && total(st.cfg) + (slot.k === 'side' ? 2 : 1) > 20) return toast(`${STYLES[st.style].name} kits top out at 20 lights.`);
+  if (adding) arr.push(slot.v); else arr.splice(i, 1);
+  st.n = total(st.cfg); syncSeg(); render(false);
+  if (adding) { const j = PODS.findIndex(p => p.slot.k === slot.k && Math.abs(p.slot.v - slot.v) < 1e-3);
+    // show it on the truck: rear and middle lights only show from the side
+    if (/br|mid/.test(slot.k) && st.angle === 'q34') P.angle('side');
+    if (j >= 0) { hot(j); clearTimeout(toggle._t); toggle._t = setTimeout(() => { if (st.hot === j) hot(-1); }, 1500); } }
 }
 
 /* ---------------- controls ---------------- */
@@ -104,17 +156,18 @@ $('#seg').innerHTML = Object.keys(COUNTS).map(n => `<button role="radio" data-n=
 $('#seg').onclick = e => { const b = e.target.closest('button'); if (b) setCount(+b.dataset.n); };
 
 function setTruck(t) { st.truck = t; render(true); }
-function setCount(n) {
-  st.n = n; $$('#seg button').forEach(b => { const on = +b.dataset.n === n; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-  render(false);
-}
+function syncSeg() { const pn = presetOf(st.cfg);
+  $$('#seg button').forEach(b => { const on = +b.dataset.n === pn; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $('#layCount').textContent = st.n; $('#layMode').textContent = pn ? `Isaac's ${pn}-light layout` : 'Custom layout';
+  $('#layReset').hidden = !!pn; }
+function setCount(n) { st.n = n; st.cfg = presetCfg(n); st.base = n; syncSeg(); render(false); }
 
 /* where the lights go, grouped the way a buyer thinks about it */
 const ZG = z => /wheel well|^w[rf]$/.test(z) ? 'wells' : /^side$/i.test(z) ? 'sides'
   : /Front bumper|Grille|^bf$|^gr$/.test(z) ? 'front' : z === 'Rear bumper' ? 'rear' : z === 'Middle' ? 'under' : 'other';
 const ZONES = [['front', 'Front'], ['wells', 'Wheel Wells'], ['sides', 'Sides'], ['rear', 'Rear'], ['under', 'Underneath']];
 const ZONE_TXT = {
-  front: (n, c) => `${n} up front: ${c.bump} under the front bumper${c.grille ? ` and ${c.grille} in the grille` : ''}.`,
+  front: (n, c) => `${n} up front: ${[c.bf.length ? `${c.bf.length} under the front bumper` : '', c.gr.length ? `${c.gr.length} in the grille` : ''].filter(Boolean).join(' and ')}.`,
   wells: n => `${n} in the wheel wells, two per well at every count, one at the front edge and one at the back, so the tire and the inside of the fender light up. To light the wells harder, add wheel rings.`,
   sides: n => `${n} down the sides, ${n / 2} under each rocker, so the ground stays lit the whole length of the cab and bed.`,
   rear: n => `${n} under the rear bumper.`,
@@ -122,7 +175,7 @@ const ZONE_TXT = {
   wheel: () => `Wheel rings on all four wheels, lighting each rim from behind.`,
 };
 function drawZones() {
-  const c = COUNTS[st.n], cnt = {}; PODS.forEach(p => { const g = ZG(p.zone); cnt[g] = (cnt[g] || 0) + 1; });
+  const c = st.cfg, cnt = {}; PODS.forEach(p => { const g = ZG(p.zone); cnt[g] = (cnt[g] || 0) + 1; });
   if (st.zone && st.zone !== 'wheel' && !cnt[st.zone]) st.zone = null;
   if (st.zone === 'wheel' && !st.wheel) st.zone = null;
   const items = ZONES.map(([k, t]) => [k, t, cnt[k] || 0]);
@@ -152,7 +205,7 @@ function drawSwatches() {
   const bg = n => sw[n] === 'both' ? 'linear-gradient(135deg,#fff 0 50%,rgb(255,128,15) 50% 100%)' : `rgb(${sw[n].map(v => Math.round(v * 255))})`;
   $('#swatches').innerHTML = names.map(n => `<button data-c="${n}" class="${n === tintName ? 'on' : ''}" aria-label="${n === 'Both' ? 'White and amber' : n}" title="${n === 'Both' ? 'White and amber' : n}" style="--sw:${bg(n)}"><span>${n === 'Both' ? 'White + Amber' : n}</span></button>`).join('');
 }
-$('#swatches').onclick = e => { const b = e.target.closest('button'); if (!b) return; tintName = b.dataset.c; drawSwatches(); $('#styleNote').textContent = styleNote(); };
+$('#swatches').onclick = e => { const b = e.target.closest('button'); if (!b) return; tintName = b.dataset.c; drawSwatches(); $('#styleNote').textContent = styleNote(); drawMap(); };
 const styleNote = () => ({
   white: 'Pure white, the look most trucks run.',
   switchback: tintName === 'Both' ? 'Switchback: every light does white and amber. Shown switching between the two, like it does on the truck. Kits come in 4 to 20 lights.'
@@ -171,27 +224,30 @@ $('#segWheel').onclick = e => { const b = e.target.closest('button'); if (!b) re
   if (st.wheel && !st.zone) st.zone = null;
   render(false); P.wheel(); };
 
-let PODS = [];
+let PODS = [], GH = [], MAPKEYS = null;
 function render(newTruck) {
-  const t = st.truck; PODS = layout(t); st.hot = -1;
+  const t = st.truck; PODS = layout(t); GH = ghosts(t); st.hot = -1; if (newTruck) MAPKEYS = null;
   $('#spec').innerHTML = `<b>${st.year} ${t.make} ${t.model}</b>, ${t.cab}. ${t.WB}" wheelbase, ${Math.round(t.L)}" long${t.drw ? ', dually rear' : ''}.`;
-  $('#where').textContent = `${st.n} lights: ${COUNTS[st.n].txt}.`;
+  const pn = presetOf(st.cfg);
+  $('#where').textContent = pn ? `${st.n} lights: ${COUNTS[pn].txt}.` : `Custom, ${st.n} lights: ${describe(st.cfg)}.`;
   const cut = PODS.reduce((a, p) => a + p.ft, 0), stock = PODS.length * STOCK_FT, long = PODS.filter(p => p.ft > STOCK_FT).length;
   $('#wStock').textContent = stock + ' ft'; $('#wCut').textContent = cut + ' ft'; $('#wSaved').textContent = Math.max(0, stock - cut) + ' ft';
   $('#longNote').textContent = long ? `${long} of these runs are longer than the stock 17 ft lead, so they're built to reach with no extension.` : '';
-  const packs = Math.ceil(st.n / 4);
+  const packs = Math.ceil(st.n / 4), spare = packs * 4 - st.n, kitN = [8, 12, 16, 20].find(k => k >= st.n) || 20;
   const wheelTxt = st.wheel ? ` + ${st.wheel}-row wheel lights, <b>$${st.wheel === 10 ? 499 : 380}</b> (17″ kit)` : '';
   const S = STYLES[st.style];
   $('#price').innerHTML = S.price
-    ? `${st.n}-light ${S.name} kit, <b>$${S.price[st.n]}</b> (<a href="${S.page}">kit page</a>) + fitted harness (ITM to set)${wheelTxt}`
-    : `${st.n} lights = ${packs} packs of 84-chip, <b>$${packs * PACK_PRICE}</b> + fitted harness (ITM to set)${wheelTxt}`;
+    ? `${kitN === st.n ? `${st.n}-light` : `${st.n} lights from the ${kitN}-light`} ${S.name} kit, <b>$${S.price[kitN]}</b>${kitN > st.n ? ` (${kitN - st.n} spare)` : ''} (<a href="${S.page}">kit page</a>) + fitted harness (ITM to set)${wheelTxt}`
+    : `${st.n} lights = ${packs} packs of 84-chip, <b>$${packs * PACK_PRICE}</b>${spare ? ` (${spare} spare)` : ''} + fitted harness (ITM to set)${wheelTxt}`;
   $('#wheelNote').textContent = st.wheel === 10 ? '17″ rings with 10 rows, 5 facing in and 5 facing out, for the brightest rim. Fits 20″ and bigger wheels.'
     : st.wheel ? '17″ rings with 5 rows, a softer glow through the spokes. Fits 20″ and bigger wheels.'
     : 'Rings behind the wheels light the rims from the inside. Most trucks pair them with the two rock lights in each well.';
   $('#bookKit').href = `../book/?book=1&count=${st.n}`;
   $('#cutList').innerHTML = PODS.map((p, i) => `<li data-i="${i}"><span class="n">${i + 1}</span><span class="w">${p.zone}<small>${p.place}</small></span><span class="ft">${p.ft} ft${p.ft > STOCK_FT ? '<small class="up">Made to reach</small>' : `<small>${STOCK_FT} ft</small>`}</span></li>`).join('');
-  $('#realImg').src = `img/count-${st.n}-lights.webp`; $('#realImg').alt = `Truck lit by ${st.n} ITM rock lights`;
-  $('#realTxt').textContent = `${COUNTS[st.n].txt}. This is a real ITM install at ${st.n} lights, the same layout the builder above draws on your truck.`;
+  const rn = pn || +Object.keys(COUNTS).reduce((a, b) => Math.abs(b - st.n) < Math.abs(a - st.n) ? b : a);
+  $('#realImg').src = `img/count-${rn}-lights.webp`; $('#realImg').alt = `Truck lit by ${rn} ITM rock lights`;
+  $('#realTxt').textContent = pn ? `${COUNTS[rn].txt}. This is a real ITM install at ${rn} lights, the same layout the builder above draws on your truck.`
+    : `This is a real ITM install at ${rn} lights (${COUNTS[rn].txt.toLowerCase()}), the closest to your ${st.n}-light layout.`;
   drawMap(); drawZones();
   P.build(newTruck);
 }
@@ -204,7 +260,7 @@ function hot(i, x, y) {
   $$('#map .m-wire').forEach(el => { el.classList.toggle('hot', +el.dataset.i === i); el.classList.toggle('dim', i >= 0 && +el.dataset.i !== i); });
   const tip = $('#tip');
   if (i < 0 || x == null) { tip.hidden = true; } else {
-    const p = PODS[i]; tip.innerHTML = `<b>Light ${i + 1} · ${p.ft} ft lead</b>${p.zone}, ${p.place.toLowerCase()}`;
+    const p = PODS[i]; tip.innerHTML = `<b>Light ${i + 1} · ${p.ft} ft lead</b>${p.zone}, ${p.place.toLowerCase()}${x != null && y != null && tip.dataset.from === 'map' ? `<em>${p.slot.k === 'ww' ? 'Always included' : p.slot.k === 'side' ? 'Tap to remove this pair' : 'Tap to remove'}</em>` : ''}`;
     tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.hidden = false;
   }
   P.highlight(i);
@@ -214,90 +270,93 @@ $('#cutList').addEventListener('pointerleave', () => hot(-1));
 
 /* ---------------- 2D layout (top down, Isaac's diagram) ---------------- */
 const SVGNS = 'http://www.w3.org/2000/svg';
-function drawMap() {
-  const svg = $('#map'), t = st.truck, g = geo(t), box = svg.getBoundingClientRect();
-  const vert = box.width && box.height > box.width * 1.05;                 // phones: front of the truck down, like Isaac's drawing
-  const padL = 34, padW = 52, maxW = Math.max(t.W, g.Wr) + 20;
-  const P = vert ? (x, y) => [-y, t.L - x] : (x, y) => [t.L - x, y];     // landscape: front to the right
-  const vb = vert ? [-maxW / 2 - padW / 2, -padL, maxW + padW, t.L + padL * 2.3] : [-padL, -maxW / 2 - padW, t.L + padL * 2, maxW + padW * 2.2];
-  svg.setAttribute('viewBox', vb.join(' '));
-  const pt = ps => ps.map(p => P(...p).map(v => v.toFixed(1)).join(',')).join(' ');
-  const el = (tag, a, parent = svg) => { const e = document.createElementNS(SVGNS, tag); for (const k in a) e.setAttribute(k, a[k]); parent.appendChild(e); return e; };
-  svg.innerHTML = `<defs><radialGradient id="pool"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".45" stop-color="#cfe9ff" stop-opacity=".12"/><stop offset="1" stop-color="#cfe9ff" stop-opacity="0"/></radialGradient>
-    <filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="2.4"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
-  const W2 = t.W / 2, R2 = g.Wr / 2;
-  // light pools on the ground
-  const gp = el('g', {});
-  PODS.forEach(p => { const [sx, sy] = P(p.x, p.y); el('circle', { cx: sx, cy: sy, r: 26, fill: 'url(#pool)', class: 'pop' }, gp); });
-  // tires
-  const tires = [], tire = (ax, yIn, yOut) => tires.push(el('rect', (() => { const [a, b] = [P(ax - g.tr, yIn), P(ax + g.tr, yOut)];
-    return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]), rx: 4, class: 'm-tire' }; })()));
-  for (const s of [-1, 1]) {
-    tire(g.fa, s * (W2 - 11), s * (W2 + 1.5));
-    if (t.drw) { tire(g.ra, s * (R2 - 25), s * (R2 - 14)); tire(g.ra, s * (R2 - 12.5), s * (R2 - 1)); }
-    else tire(g.ra, s * (W2 - 11), s * (W2 + 1.5));
-  }
-  // frame rails
-  for (const s of [-1, 1]) el('polyline', { points: pt([[10, s * RAIL], [t.L - 10, s * RAIL]]), class: 'm-rail' });
-  // body outline (chamfered nose, wider bed on duallys)
-  const fr = t.drw ? g.cabEnd + 2 : null;
-  const body = [[10, -W2 + 9], [2, -W2 + 22], [2, W2 - 22], [10, W2 - 9], [g.ws - 10, W2],
-    ...(t.drw ? [[fr, W2], [fr + 6, R2], [t.L - 2, R2], [t.L, R2 - 3], [t.L, -R2 + 3], [t.L - 2, -R2], [fr + 6, -R2], [fr, -W2]]
-              : [[t.L - 2, W2], [t.L, W2 - 3], [t.L, -W2 + 3], [t.L - 2, -W2]]), [g.ws - 10, -W2]];
-  el('polygon', { points: pt(body), class: 'm-body' });
-  // hood lines, windshield, roof, rear glass
-  for (const s of [-1, 1]) el('polyline', { points: pt([[12, s * (W2 - 20)], [g.ws - 2, s * (W2 - 12)]]), class: 'm-line' });
-  el('polygon', { points: pt([[g.ws, -(W2 - 7)], [g.ws, W2 - 7], [g.ws + 20, W2 - 10], [g.ws + 20, -(W2 - 10)]]), class: 'm-glass' });
-  el('polygon', { points: pt([[g.ws + 24, -(W2 - 10)], [g.ws + 24, W2 - 10], [g.cabEnd - 9, W2 - 10], [g.cabEnd - 9, -(W2 - 10)]]), class: 'm-line' });
-  el('polygon', { points: pt([[g.cabEnd - 7, -(W2 - 10)], [g.cabEnd - 7, W2 - 10], [g.cabEnd - 2, W2 - 11], [g.cabEnd - 2, -(W2 - 11)]]), class: 'm-glass' });
-  for (const s of [-1, 1]) el('polygon', { points: pt([[g.ws + 3, s * W2], [g.ws + 3, s * (W2 + 8)], [g.ws + 12, s * (W2 + 8)], [g.ws + 12, s * W2]]), class: 'm-body' });
-  if (t.bed) { const bw = (t.drw ? R2 : W2) - 6;
-    el('polygon', { points: pt([[g.cabEnd + 4, -bw], [g.cabEnd + 4, bw], [t.L - 5, bw], [t.L - 5, -bw]]), class: 'm-line' });
-    for (let i = 1; i < 6; i++) { const x = g.cabEnd + 4 + (t.L - 9 - g.cabEnd) * i / 6; el('polyline', { points: pt([[x, -bw + 8], [x, bw - 8]]), class: 'm-line', opacity: .35 }); } }
-  tires.forEach(e => svg.appendChild(e));
-  // labels
-  const lbl = (x, txt) => { const [sx, sy] = P(x, 0); el('text', { x: sx, y: sy, class: 'm-lbl' }).textContent = txt; };
-  lbl((12 + g.ws) / 2, 'HOOD'); if (t.bed) lbl((g.cabEnd + t.L) / 2, 'BED');
-  // wires
-  const gw = el('g', {});
-  PODS.forEach((p, i) => { const w = el('polyline', { points: pt(p.path), class: 'm-wire draw', 'data-i': i }, gw);
-    const len = p.path.reduce((a, q, k) => k ? a + Math.hypot(q[0] - p.path[k - 1][0], q[1] - p.path[k - 1][1]) : 0, 0);
-    w.style.setProperty('--len', len.toFixed(0)); w.style.animationDelay = (0.15 + i * 0.03) + 's'; });
-  // module
-  const [mx, my] = P(g.mod.x, g.mod.y); el('rect', { x: mx - 7, y: my - 5, width: 14, height: 10, rx: 2, class: 'm-mod' });
-  // pods
-  PODS.forEach((p, i) => { const [sx, sy] = P(p.x, p.y);
-    const go = el('g', { class: 'm-pod', 'data-i': i, transform: `translate(${sx.toFixed(1)},${sy.toFixed(1)})`, tabindex: 0 });
-    const gg = el('g', { class: 'pop' }, go); gg.style.animationDelay = (0.25 + i * 0.045) + 's';
-    el("circle", { r: 5.6, class: "ring" }, gg); el("circle", { r: 4.1, class: 'core', filter: 'url(#glow)' }, gg);
-    el('text', {}, gg).textContent = i + 1; });
-  // dimensions: wheelbase
-  const off = (t.drw ? R2 : W2) + 22, [a1, b1] = [P(g.fa, off), P(g.ra, off)];
-  el('line', { x1: a1[0], y1: a1[1], x2: b1[0], y2: b1[1], class: 'm-dim' });
-  for (const q of [a1, b1]) el('circle', { cx: q[0], cy: q[1], r: 2, fill: '#A1A8B4' });
-  const [tx, ty] = P((g.fa + g.ra) / 2, off + (vert ? 0 : 12));
-  const dt = el('text', { x: vert ? tx + 12 : tx, y: ty, class: 'm-dimtxt' }); dt.textContent = `${t.WB}" WHEELBASE`;
-  if (vert) dt.setAttribute('transform', `rotate(-90 ${tx + 12} ${ty})`);
-  const [fx, fy] = P(-14, 0); const ft = el('text', { x: fx, y: fy, class: 'm-lbl' }); ft.textContent = 'FRONT';
-  if (!vert) ft.setAttribute('transform', `rotate(90 ${fx} ${fy})`);
+// overhead photos: where each truck sits (px in the 1344x756 frame): rear end, front end, body top, body bottom, rear axle, front axle
+const TOP = {"sierra1500":[163,1171,213,554,396.0,981.5],"silverado1500":[163,1171,213,554,395.2,980.8],"silverado2500":[162,1168,213,554,393.4,981.2],"silverado3500":[163,1169,212,550,367.5,991.2],"sierra2500":[163,1171,213,554,395.2,979.2],"sierra3500":[163,1171,211,550,362.5,992.5],"f150":[163,1168,220,549,417.8,980.1],"f250":[162,1168,221,546,397.2,979.9],"f350":[163,1165,217,549,364.2,984.5],"ram1500":[162,1174,215,554,398.0,979.0],"ram2500":[163,1173,216,548,391.0,979.5],"tundra":[163,1172,214,550,397.5,985.0],"tacoma":[163,1174,214,549,392.8,992.8],"gladiator":[166,1179,225,538,408.5,1029.0],"wrangler":[170,1144,229,541,424.0,982.0]};
+function topPlacer(t) {
+  const [x0, x1, tp, bt, ra, fa] = TOP[t.ph], g = geo(t), cy = (tp + bt) / 2, hy = (bt - tp) / 2;
+  // along the truck: front end -> front axle -> rear axle -> rear end, so wells sit on the real wheels
+  const X = x => x <= g.fa ? x1 + (fa - x1) * x / g.fa : x <= g.ra ? fa + (ra - fa) * (x - g.fa) / (g.ra - g.fa) : ra + (x0 - ra) * (x - g.ra) / (t.L - g.ra);
+  const Y = (y, w = t.W) => cy + y / (w / 2) * hy;
+  return { X, Y, cy, hy, x0, x1, tp, bt };
 }
+function drawMap() {
+  const svg = $('#map'), t = st.truck, box = svg.getBoundingClientRect();
+  if (!box.width || !TOP[t.ph]) return;
+  const vert = box.height > box.width * 1.05;                              // phones: front of the truck down, like Isaac's drawing
+  const pl = topPlacer(t), cx0 = pl.x0 - 70, cx1 = pl.x1 + 70, cyA = pl.tp - 96, cyB = pl.bt + 96;
+  const vw = cx1 - cx0, vh = cyB - cyA;
+  svg.setAttribute('viewBox', vert ? `${-cyB} ${cx0} ${vh} ${vw}` : `${cx0} ${cyA} ${vw} ${vh}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  const el = (tag, a, parent) => { const e = document.createElementNS(SVGNS, tag); for (const k in a) e.setAttribute(k, a[k]); (parent || root).appendChild(e); return e; };
+  const sw = STYLES[st.style].swatch, tc = st.style === 'white' || !sw || st.both ? [1, .98, .95] : st.tint;
+  const rgb = `rgb(${tc.map(v => Math.round(40 + v * 215)).join(',')})`;
+  svg.style.setProperty('--lc', rgb);
+  svg.innerHTML = `<defs>
+    <radialGradient id="pool"><stop offset="0" stop-color="${rgb}" stop-opacity=".92"/><stop offset=".3" stop-color="${rgb}" stop-opacity=".5"/><stop offset=".62" stop-color="${rgb}" stop-opacity=".12"/><stop offset="1" stop-color="${rgb}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="hotc"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".4" stop-color="${rgb}" stop-opacity=".5"/><stop offset="1" stop-color="${rgb}" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter><filter id="wash" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="14"/></filter></defs>`;
+  const root = el('g', vert ? { transform: 'rotate(90)' } : {}, svg);
+  const prev = MAPKEYS, keys = new Set(), fresh = !prev;
+  const keyOf = p => `${p.slot.k}|${p.slot.k === 'ww' ? Math.round(p.x) : p.slot.v}|${Math.sign(p.y)}`;
+  // where a light sits on the photo, and which way its light spills out
+  const at = p => { const rear = p.zone === 'Rear bumper' || (p.zone === 'Rear wheel well'), w = rear && t.drw ? geo(t).Wr : t.W;
+    if (/bumper/.test(p.zone)) return [p.zone[0] === 'F' ? pl.x1 + 2 : pl.x0 - 2, pl.Y(p.y, w) * .92 + pl.cy * .08, p.zone[0] === 'F' ? 1 : -1, 0];
+    if (p.zone === 'Grille') return [pl.x1 - 40, pl.Y(p.y) * .55 + pl.cy * .45, 1, 0];
+    if (p.zone === 'Middle') return [pl.X(p.x), pl.cy, 0, 0];
+    const s = Math.sign(p.y), edge = /wheel well/.test(p.zone) ? pl.hy * .93 : pl.hy * .985;
+    return [pl.X(p.x), pl.cy + s * edge * (rear && t.drw ? 1.08 : 1), 0, s]; };
+  // the shop floor, darkened like the lights are the only thing on
+  el('image', { href: `top/${t.ph}.webp`, x: 0, y: 0, width: 1344, height: 756, class: 't-floor', preserveAspectRatio: 'none' });
+  // light pools on the floor, pushed out from under the truck; blurred together into one wash like real rock lights
+  const gl = el('g', { class: 't-glow' + (st.on ? '' : ' off'), filter: 'url(#wash)' });
+  PODS.forEach((p, i) => { const [x, y, dx, dy] = at(p), k = keyOf(p), isNew = fresh || !prev.has(k);
+    const mid = p.zone === 'Middle', well = /wheel/.test(p.zone);
+    const rx = mid ? 60 : dx ? 95 : well ? 120 : 125, ry = mid ? 120 : dx ? 125 : 105;
+    const e = el('ellipse', { cx: x + dx * 8, cy: y + dy * 6, rx, ry, fill: 'url(#pool)', class: isNew ? 'fade' : '', opacity: mid ? .45 : well ? .95 : .85 }, gl);
+    if (fresh) e.style.animationDelay = (0.2 + i * 0.05) + 's';
+    if (!mid) { const h = el('ellipse', { cx: x + dx * 14, cy: y + dy * 16, rx: dx ? 16 : well ? 46 : 34, ry: dx ? 40 : 14, fill: 'url(#hotc)', class: isNew ? 'fade' : '' }, gl);
+      if (fresh) h.style.animationDelay = (0.2 + i * 0.05) + 's'; } });
+  // the truck on top, so light only shows where it would hit the floor and the tires
+  el('image', { href: `top/${t.ph}-cut.webp`, x: 0, y: 0, width: 1344, height: 756, class: 't-truck', preserveAspectRatio: 'none' });
+  // a lick of light along the body edge above each light
+  const rim = el('g', { class: 't-rim' + (st.on ? '' : ' off') });
+  PODS.forEach(p => { const [x, y, dx, dy] = at(p); if (p.zone === 'Middle') return;
+    el('ellipse', { cx: x, cy: y, rx: dx ? 5 : 34, ry: dx ? 30 : 5, fill: 'var(--lc)', filter: 'url(#soft)', opacity: .5 }, rim); });
+  // open spots
+  const lab = (g, txt) => { const tx = el('text', { class: 'lab' }, g); tx.textContent = txt; if (vert) tx.setAttribute('transform', 'rotate(-90)'); };
+  GH.forEach((q, i) => { const [x, y] = at(q);
+    const go = el('g', { class: 'm-ghost', 'data-g': i, transform: `translate(${x.toFixed(1)},${y.toFixed(1)})`, tabindex: 0, role: 'button', 'aria-label': `Add a light: ${q.zone}` });
+    el('circle', { r: 18, class: 'hit' }, go); el('circle', { r: 10, class: 'ring' }, go);
+    el('path', { d: 'M-4 0H4M0 -4V4', class: 'plus' }, go); });
+  // lights
+  PODS.forEach((p, i) => { const [x, y] = at(p), k = keyOf(p), isNew = fresh || !prev.has(k); keys.add(k);
+    const go = el('g', { class: 'm-pod' + (p.slot.k === 'ww' ? ' lock' : ''), 'data-i': i, transform: `translate(${x.toFixed(1)},${y.toFixed(1)})`, tabindex: 0, role: 'button', 'aria-label': `Light ${i + 1}, ${p.zone}` });
+    const gg = el('g', { class: isNew ? 'pop' : '' }, go); if (fresh) gg.style.animationDelay = (0.3 + i * 0.05) + 's';
+    el('circle', { r: 18, class: 'hit' }, gg); el('circle', { r: 11, class: 'ring' }, gg);
+    lab(gg, i + 1); });
+  MAPKEYS = keys;
+  // ends of the truck
+  for (const [x, txt] of [[pl.x1 + 46, 'FRONT'], [pl.x0 - 46, 'REAR']]) { const g = el('g', { transform: `translate(${x},${pl.cy})`, class: 't-end' });
+    const tx = el('text', { transform: `rotate(${vert ? -90 : txt === 'FRONT' ? 90 : -90})` }, g); tx.textContent = txt; }
+}
+function mapHit(e) { return e.target.closest('.m-pod, .m-ghost'); }
 $('#map').addEventListener('pointermove', e => {
-  const g = e.target.closest('.m-pod'); const r = $('.stage').getBoundingClientRect();
-  if (g) hot(+g.dataset.i, e.clientX - r.left, e.clientY - r.top); else if (st.hot >= 0) hot(-1);
+  const h = mapHit(e), R = $('.right').getBoundingClientRect(), tip = $('#tip');
+  $$('#map .m-ghost.hot').forEach(x => x.classList.remove('hot'));
+  if (h && h.classList.contains('m-pod')) { tip.dataset.from = 'map'; hot(+h.dataset.i, e.clientX - R.left, e.clientY - R.top); return; }
+  if (h) { const q = GH[+h.dataset.g]; if (st.hot >= 0) hot(-1);
+    $$(`#map .m-ghost`).forEach(x => { const o = GH[+x.dataset.g]; if (o.slot.k === q.slot.k && o.slot.v === q.slot.v) x.classList.add('hot'); });
+    tip.innerHTML = `<b>Add ${q.slot.k === 'side' ? '2 lights' : 'a light'}</b>${q.zone}. ${q.place}`; tip.style.left = (e.clientX - R.left) + 'px'; tip.style.top = (e.clientY - R.top) + 'px'; tip.hidden = false; return; }
+  if (st.hot >= 0) hot(-1); else tip.hidden = true;
 });
-$('#map').addEventListener('pointerleave', () => hot(-1));
+$('#map').addEventListener('pointerleave', () => { hot(-1); $$('#map .m-ghost.hot').forEach(x => x.classList.remove('hot')); });
+$('#map').addEventListener('click', e => { const h = mapHit(e); if (!h) return; $('#tip').hidden = true;
+  if (h.classList.contains('m-pod')) toggle(PODS[+h.dataset.i].slot); else toggle(GH[+h.dataset.g].slot); });
+$('#map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && mapHit(e)) { e.preventDefault(); mapHit(e).dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawMap, 120); });
 
-/* tabs */
-function view(v) { st.view = v;
-  $('#tabPhoto').classList.toggle('on', v === 'photo'); $('#tabPhoto').setAttribute('aria-selected', v === 'photo');
-  $('#tabMap').classList.toggle('on', v === 'map'); $('#tabMap').setAttribute('aria-selected', v === 'map');
-  $('#vPhoto').classList.toggle('on', v === 'photo'); $('#vMap').classList.toggle('on', v === 'map'); hot(-1);
-  if (v === 'map') drawMap(); else P.resize();
-}
-$('#tabPhoto').onclick = () => view('photo'); $('#tabMap').onclick = () => view('map');
 $('#addKit').onclick = () => { const t = $('#toast');
-  t.textContent = `Demo: this would add ${st.n} lights with a harness cut for a ${st.year} ${st.truck.make} ${st.truck.model}.`;
+  t.textContent = `Demo: this would add your ${st.n}-light layout with a harness cut for a ${st.year} ${st.truck.make} ${st.truck.model}.`;
   t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 3600); };
 /* ---------------- photo view ----------------
    Each truck has two matched photos shot from the same spot: lights off, and every rock light on.
@@ -388,7 +447,7 @@ const P = (() => {
   const seen = p => p.y <= 0 || p.zone === 'Middle';
 
   function setLightsQ(t, newTruck) {
-    const c = COUNTS[st.n], sp = Q34[t.ph], t0 = performance.now();
+    const c = { side: st.cfg.side.length, bump: st.cfg.bf.length, grille: st.cfg.gr.length }, sp = Q34[t.ph], t0 = performance.now();
     const keep = new Map(); lights.forEach(L => keep.set(L.k, L));
     const hasBf = sp.some(s => s[2] === 'bf'); let si = 0;
     lights = sp.map(([x, y, z], j) => { if (z === 'gr') y += 0.1;
@@ -403,7 +462,7 @@ const P = (() => {
   }
   function setLights(t, newTruck) {
     if (st.angle === 'q34') return setLightsQ(t, newTruck);
-    const pl = placer(t), all = layout(t, 30), now = PODS, t0 = performance.now();
+    const pl = placer(t), all = layout(t, FULL), now = PODS, t0 = performance.now();
     const keep = new Map(); lights.forEach(L => keep.set(L.k, L));
     const next = [];
     now.forEach((p, i) => { if (!seen(p)) return;
@@ -481,12 +540,12 @@ const P = (() => {
     const sx = xf[0] / dpr, sy = xf[1] / dpr, ox = xf[2] / dpr, oy = xf[3] / dpr;
     const ux = (e.clientX - r.left - ox) / sx, uy = (e.clientY - r.top - oy) / sy;
     let best = 0.045, bi = -1; lights.forEach(L => { if (L.i < 0) return; const d = Math.hypot((L.x - ux) * IMG_A, L.y - uy); if (d < best) { best = d; bi = L.i; } });
-    if (bi !== st.hot) hot(bi, e.clientX - wrap.closest('.stage').getBoundingClientRect().left, e.clientY - wrap.closest('.stage').getBoundingClientRect().top);
+    if (bi !== st.hot) { $('#tip').dataset.from = 'photo'; const R = $('.right').getBoundingClientRect(); hot(bi, e.clientX - R.left, e.clientY - R.top); }
   });
   cv.addEventListener('pointerleave', () => hot(-1));
 
   $('#lightsBtn').onclick = () => { st.on = !st.on; masterTo = st.on ? 1 : 0;
-    $('#lightsBtn').setAttribute('aria-pressed', st.on); $('#lightsBtn').textContent = st.on ? 'Lights On' : 'Lights Off';
+    $('#lightsBtn').setAttribute('aria-pressed', st.on); $$('#map .t-glow, #map .t-rim').forEach(g => g.classList.toggle('off', !st.on)); $('#lightsBtn').textContent = st.on ? 'Lights On' : 'Lights Off';
     if (st.on) { const t0 = performance.now(); lights.forEach((L, j) => { L.v = 0; L.t0 = t0 + j * 55; }); } };
 
   document.querySelectorAll('#angles button').forEach(b => b.onclick = () => { if (st.angle === b.dataset.a) return; st.angle = b.dataset.a;
@@ -520,4 +579,6 @@ const P = (() => {
   return api;
 })();
 
+st.cfg = presetCfg(st.n); st.base = st.n; syncSeg();
+$('#layReset').onclick = () => setCount(st.base || 16);
 fitMakes();
