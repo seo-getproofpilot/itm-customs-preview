@@ -335,15 +335,15 @@ const P = (() => {
       float sg = 0., sw = 0., syn = 0.;
       for (int i = 0; i < ${MAXL}; i++) { if (i >= uN) break; vec4 L = uL[i];
         float dx = (uv.x - L.x) * uAsp, dy = uv.y - L.y;
-        dy *= dy > 0. ? 0.3 : 0.85;                       // floor reflections run straight down
-        float g = exp(-(dx * dx + dy * dy) / 0.0028);
+        dy *= dy > 0. ? 0.5 : 0.9;                        // floor reflections run down a little
+        float g = pow(dx * dx + dy * dy + 0.0045, -1.6);  // soft inverse-distance split, no hard seams
         sg += g; sw += g * L.z;
         if (L.w > 0.) { float px = (uv.x - L.x) * uAsp / 0.075, py = (uv.y - L.y - 0.045) / (uv.y > L.y + 0.045 ? 0.05 : 0.018);
           syn += L.w * L.z * exp(-(px * px + py * py)); } }
       float w = sg > 0. ? sw / sg : 0.;
-      vec3 rock = d * m * w * 1.35 + vec3(.95, .97, 1.) * min(syn, 1.2) * .42 * smoothstep(.45, .6, uv.y);
+      vec3 rock = d * m * w + vec3(.95, .97, 1.) * min(syn, 1.2) * .42 * smoothstep(.45, .6, uv.y);
       float l = dot(rock, vec3(.299, .587, .114));
-      vec3 tinted = uTint * l * 1.9 + vec3(max(l - .45, 0.)) * .7;   // colored light, hot white core
+      vec3 tinted = uTint * l * 1.4 + vec3(max(l - .55, 0.)) * .6;   // colored light, hot white core
       rock = mix(rock, tinted, uColor);
       vec3 wl = max(texture2D(uWl, uv).rgb - a, 0.);
       float mw = smoothstep(.02, .07, max(wl.r, max(wl.g, wl.b))) * step(.3, uv.y);
